@@ -1,0 +1,282 @@
+---
+/*
+  齿轮实验室（/gear-lab/，noindex）
+  ------------------------------------------------------------------
+  四档渲染并排，只为回答一件事：冷光机械质感的齿轮，粗到哪一档、磨到哪一档。
+    ① 细线（现状）
+    ② 粗实心 + 不规则齿
+    ③ 粗实心 + 边缘磨损（位移噪声）
+    ④ 粗实心 + 磨损 + 内部颗粒（最接近版画，但是冷光）
+*/
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>齿轮实验室</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      @font-face {
+        font-family: 'Zpix';
+        src: url('/fonts/zpix-subset.woff2') format('woff2');
+        font-display: swap;
+      }
+
+      :root {
+        --cyan: 198, 231, 243;
+        --ink: #eaf6fb;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(90% 60% at 50% 0%, rgba(24, 36, 52, 0.75), transparent 65%),
+          #04060a;
+        color: var(--ink);
+        font-family: 'Zpix', ui-monospace, monospace;
+      }
+
+      .bar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+        align-items: center;
+        padding: 11px 22px;
+        background: rgba(4, 6, 10, 0.94);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        color: rgba(var(--cyan), 0.62);
+      }
+
+      .bar b { color: var(--ink); font-weight: normal; }
+
+      .bar label { display: flex; gap: 8px; align-items: center; }
+
+      .bar input[type='range'] { width: 120px; accent-color: #9fd6ea; }
+
+      .bar .v { min-width: 34px; color: var(--ink); }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 1px;
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      .cell {
+        position: relative;
+        aspect-ratio: 1 / 1;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        background:
+          radial-gradient(80% 70% at 50% 30%, rgba(30, 46, 64, 0.5), transparent 70%),
+          #05070c;
+      }
+
+      .cell svg { display: block; width: 78%; height: 78%; }
+
+      .label {
+        position: absolute;
+        left: 14px;
+        top: 12px;
+        font-size: 10px;
+        letter-spacing: 0.14em;
+        color: rgba(var(--cyan), 0.55);
+      }
+
+      .note {
+        position: absolute;
+        left: 14px;
+        bottom: 12px;
+        right: 14px;
+        font-size: 9.5px;
+        letter-spacing: 0.06em;
+        color: rgba(var(--cyan), 0.4);
+        line-height: 1.5;
+      }
+
+      .tip {
+        padding: 18px 22px 40px;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        color: rgba(var(--cyan), 0.5);
+        line-height: 1.8;
+      }
+
+      .tip b { color: var(--ink); font-weight: normal; }
+    </style>
+  </head>
+
+  <body>
+    <div class="bar">
+      <b>齿轮实验室</b>
+      <span>四档质感并排</span>
+      <label>齿数 <input id="teeth" type="range" min="8" max="34" step="1" value="18" /><span class="v" id="teeth-v">18</span></label>
+      <label>不规则度 <input id="rough" type="range" min="0" max="100" step="5" value="55" /><span class="v" id="rough-v">55</span></label>
+      <label>磨损 <input id="wear" type="range" min="0" max="100" step="5" value="45" /><span class="v" id="wear-v">45</span></label>
+    </div>
+
+    <div class="grid" id="grid">
+      <div class="cell" data-k="1"><span class="label">① 细线（现状）</span><span class="note">现在标题页用的就是这档：1.5px 描边，冷青，低透明度</span></div>
+      <div class="cell" data-k="2"><span class="label">② 粗实心 · 不规则齿</span><span class="note">齿宽/齿高都有抖动，个别齿崩口；无磨损</span></div>
+      <div class="cell" data-k="3"><span class="label">③ + 边缘磨损</span><span class="note">位移噪声啃边，像被磨过一轮的旧件</span></div>
+      <div class="cell" data-k="4"><span class="label">④ + 内部颗粒</span><span class="note">表面加噪点与划痕，最接近版画，但保持冷光</span></div>
+    </div>
+
+    <div class="tip">
+      <b>怎么选</b>：② 是“机械的干净”，④ 是“用过的机械”。<br />
+      标题页是深底冷青 + 扫描线，我倾向 <b>③</b>：有使用痕迹，但不至于脏到和扫描线打架。
+    </div>
+
+    <script>
+      /* ---------- 不规则齿轮路径 ---------- */
+      let seed = 20261103;
+      const rand = () => {
+        /* 简单可复现的伪随机 */
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
+
+      function gearPath(teeth: number, rough: number, R = 100): string {
+        const rRoot = R * 0.86;
+        const step = (Math.PI * 2) / teeth;
+        const jitter = rough / 100;
+        const pts: string[] = [];
+
+        for (let i = 0; i < teeth; i += 1) {
+          const a = i * step;
+          const toothW = 0.52 + (rand() - 0.5) * 0.12 * jitter;
+          const tipH = 1 - rand() * 0.12 * jitter;
+          const chip = rand() < 0.07 * jitter ? 0.86 : 1; /* 偶发崩口 */
+          const rootJ = 1 + (rand() - 0.5) * 0.05 * jitter;
+
+          const coords: Array<[number, number]> = [
+            [rRoot * rootJ, a - step * (toothW + 0.1)],
+            [R * tipH * chip, a - step * toothW * 0.62],
+            [R * tipH * chip, a + step * toothW * 0.62],
+            [rRoot * rootJ, a + step * (toothW + 0.1)],
+          ];
+
+          for (const [rr, aa] of coords) {
+            pts.push(`${(Math.cos(aa) * rr).toFixed(2)},${(Math.sin(aa) * rr).toFixed(2)}`);
+          }
+        }
+
+        return `M${pts.join(' L')} Z`;
+      }
+
+      function ringPath(r: number): string {
+        return `M ${r} 0 A ${r} ${r} 0 1 0 ${-r} 0 A ${r} ${r} 0 1 0 ${r} 0 Z`;
+      }
+
+      /* ---------- 四档渲染 ---------- */
+      function render(cell: HTMLElement, kind: number, teeth: number, rough: number, wear: number): void {
+        seed = 20261103; /* 每档同一颗齿轮，只换质感 */
+        const R = 100;
+        const d = gearPath(teeth, rough, R);
+
+        const id = `g${kind}`;
+        const filterDefs = `
+          <defs>
+            <linearGradient id="${id}-metal" x1="0" y1="0" x2="0.3" y2="1">
+              <stop offset="0" stop-color="rgba(198,231,243,0.42)"/>
+              <stop offset="0.45" stop-color="rgba(198,231,243,0.22)"/>
+              <stop offset="1" stop-color="rgba(120,170,196,0.12)"/>
+            </linearGradient>
+
+            <filter id="${id}-wear" x="-20%" y="-20%" width="140%" height="140%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="4" result="n"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="${(wear / 100) * 14}" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+
+            <filter id="${id}-grain" x="-20%" y="-20%" width="140%" height="140%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.038" numOctaves="3" seed="4" result="n"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="${(wear / 100) * 12}" result="worn" xChannelSelector="R" yChannelSelector="G"/>
+
+              <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9" result="fv"/>
+              <feColorMatrix in="fv" type="matrix" result="fvAlpha"
+                values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0.7 0.7 0.7 0 -0.55"/>
+              <feComposite in="worn" in2="fvAlpha" operator="out"/>
+            </filter>
+          </defs>`;
+
+        let body = '';
+
+        if (kind === 1) {
+          body = `
+            <path d="${d}" fill="none" stroke="rgba(198,231,243,0.26)" stroke-width="1.6" stroke-linejoin="round"/>
+            <circle r="${R * 0.74}" fill="none" stroke="rgba(198,231,243,0.15)" stroke-width="1.2"/>
+            <circle r="${R * 0.46}" fill="none" stroke="rgba(198,231,243,0.2)" stroke-width="1.2"/>`;
+        } else {
+          const filter = kind === 2 ? '' : kind === 3 ? `filter="url(#${id}-wear)"` : `filter="url(#${id}-grain)"`;
+          const hatch =
+            kind >= 3
+              ? `<g opacity="0.18" clip-path="url(#${id}-clip)">
+                   ${Array.from({ length: 26 }, (_, i) => {
+                     const a = (i / 26) * 360;
+                     return `<line x1="0" y1="0" x2="${(Math.cos((a * Math.PI) / 180) * R).toFixed(1)}" y2="${(Math.sin((a * Math.PI) / 180) * R).toFixed(1)}" stroke="rgba(230,248,255,0.5)" stroke-width="0.8"/>`;
+                   }).join('')}
+                 </g>`
+              : '';
+
+          body = `
+            <defs><clipPath id="${id}-clip"><path d="${d}"/></clipPath></defs>
+            <g ${filter}>
+              <path d="${d}" fill="url(#${id}-metal)" stroke="rgba(198,231,243,0.5)" stroke-width="1.1" stroke-linejoin="round"/>
+              ${hatch}
+              <circle r="${R * 0.46}" fill="none" stroke="rgba(198,231,243,0.34)" stroke-width="1.6"/>
+              <circle r="${R * 0.2}" fill="none" stroke="rgba(198,231,243,0.4)" stroke-width="1.4"/>
+            </g>`;
+        }
+
+        cell.querySelector('svg')?.remove();
+        const holder = document.createElement('div');
+        holder.innerHTML = `
+          <svg viewBox="-130 -130 260 260" xmlns="http://www.w3.org/2000/svg">
+            ${filterDefs}
+            ${body}
+          </svg>`;
+        const svg = holder.firstElementChild as SVGSVGElement;
+        cell.append(svg);
+      }
+
+      const grid = document.getElementById('grid')!;
+      const cells = [...grid.querySelectorAll<HTMLElement>('.cell')];
+
+      const state = { teeth: 18, rough: 55, wear: 45 };
+
+      function redraw(): void {
+        cells.forEach((cell) => render(cell, Number(cell.dataset.k), state.teeth, state.rough, state.wear));
+      }
+
+      const bind = (id: string, key: 'teeth' | 'rough' | 'wear') => {
+        const input = document.getElementById(id) as HTMLInputElement | null;
+        const out = document.getElementById(`${id}-v`);
+        if (!input) return;
+        const sync = () => {
+          state[key] = Number(input.value);
+          if (out) out.textContent = String(state[key]);
+          redraw();
+        };
+        input.addEventListener('input', sync);
+      };
+
+      bind('teeth', 'teeth');
+      bind('rough', 'rough');
+      bind('wear', 'wear');
+
+      redraw();
+    </script>
+  </body>
+</html>

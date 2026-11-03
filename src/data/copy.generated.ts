@@ -109,4 +109,8 @@ export const COPY: Record<string, string> = {
   "home.reading": "系统读取中",
   "home.signal.break": "信号中断",
   "home.role.fallback": "动作游戏战斗策划",
+  "articles.empty": "还没有文章",
+  "works.empty": "还没有内容",
+  "works.combat.denied": "权限不足",
+  "works.combat.restricted": "RESTRICTED",
 };
