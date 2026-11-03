@@ -1,0 +1,285 @@
+---
+/*
+  首页背景质感示意（/bg-tex/，noindex）
+  ------------------------------------------------------------------
+  首页现在是"纯色 + 老式点阵"，偏平。这一页在同一套标题帧上叠不同材质，
+  只为回答：加哪种质感、加到多强。
+
+    1 胶片颗粒   细密噪点（最轻，几乎只影响"脏不脏"）
+    2 网点印刷   整屏铺网点（印刷网屏，最有版画/杂志味）
+    3 体积雾     左下/右上有色差雾团（最有"空间"，但会牺牲一点对比）
+    4 合成       颗粒 + 网点 + 雾，一起上（最厚）
+*/
+const VARIANTS = [
+  { key: '1', name: '胶片颗粒' },
+  { key: '2', name: '网点印刷' },
+  { key: '3', name: '体积雾' },
+  { key: '4', name: '合成' },
+];
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>背景质感</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      @font-face {
+        font-family: 'Zpix';
+        src: url('/fonts/zpix-subset.woff2') format('woff2');
+        font-display: swap;
+      }
+
+      :root {
+        --cyan: 198, 231, 243;
+        --ink: #eef4f8;
+        --serif: 'Songti SC', 'Noto Serif SC', 'Times New Roman', Georgia, serif;
+      }
+
+      * { box-sizing: border-box; }
+
+      html, body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #04050a;
+        color: var(--ink);
+      }
+
+      /* ---------- 底：和首页一样的冷色渐变 ---------- */
+      .sky {
+        position: fixed;
+        inset: 0;
+        background:
+          radial-gradient(110% 70% at 50% 22%, rgba(16, 24, 38, 0.75), transparent 64%),
+          linear-gradient(180deg, #04060a 0%, #05080e 55%, #03040a 100%);
+      }
+
+      /* ---------- 原有：老式点阵 + 地平线 ---------- */
+      .dots {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+        background-size: 4px 4px;
+        opacity: 0.5;
+      }
+
+      .horizon {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: 54%;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(var(--cyan), 0.5) 12%, rgba(var(--cyan), 0.85) 50%, rgba(var(--cyan), 0.5) 88%, transparent);
+        box-shadow: 0 0 24px rgba(var(--cyan), 0.25);
+      }
+
+      /* ---------- 材质层（脚本控制显隐与强度） ---------- */
+      .layer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.3s ease;
+      }
+
+      /* 1 胶片颗粒：用 JS 生成的噪点贴图铺满 */
+      #grain {
+        background-repeat: repeat;
+        mix-blend-mode: overlay;
+      }
+
+      /* 2 网点：细网点 + 轻微错位，像印刷网屏 */
+      #halftone {
+        background-image: radial-gradient(rgba(var(--cyan), 0.5) 0.6px, transparent 0.7px);
+        background-size: 3px 3px;
+        mix-blend-mode: soft-light;
+      }
+
+      /* 3 体积雾：两个色差雾团，慢速漂移 */
+      #haze {
+        background:
+          radial-gradient(46% 38% at 22% 78%, rgba(120, 176, 206, 0.20), transparent 70%),
+          radial-gradient(40% 34% at 78% 22%, rgba(198, 231, 243, 0.14), transparent 72%);
+        filter: blur(18px);
+        animation: drift 22s ease-in-out infinite alternate;
+      }
+
+      @keyframes drift {
+        from { transform: translate3d(-1.5%, 1%, 0) scale(1.02); }
+        to { transform: translate3d(1.5%, -1%, 0) scale(1.06); }
+      }
+
+      /* 4 合成时额外加一层暗角，压住四周 */
+      #vignette {
+        background: radial-gradient(120% 90% at 50% 45%, transparent 42%, rgba(0, 0, 0, 0.55) 100%);
+      }
+
+      /* ---------- 顶栏 ---------- */
+      .bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: 0;
+        z-index: 40;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: center;
+        padding: 10px 22px;
+        background: rgba(4, 5, 9, 0.92);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        font-family: 'Zpix', ui-monospace, monospace;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        color: rgba(var(--cyan), 0.62);
+      }
+
+      .bar b { color: var(--ink); font-weight: normal; }
+
+      .bar a {
+        color: rgba(var(--cyan), 0.8);
+        text-decoration: none;
+        padding: 3px 10px;
+        border: 1px solid rgba(var(--cyan), 0.25);
+      }
+
+      .bar a.is-on {
+        color: #05060a;
+        background: rgb(var(--cyan));
+        border-color: rgb(var(--cyan));
+      }
+
+      .bar label { display: flex; gap: 8px; align-items: center; }
+      .bar input[type='range'] { width: 120px; accent-color: #9fd6ea; }
+
+      /* ---------- 标题 ---------- */
+      .stage {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding-top: 30px;
+      }
+
+      .word {
+        margin: 0;
+        font-family: var(--serif);
+        font-size: clamp(48px, 8.4vw, 104px);
+        font-weight: 600;
+        letter-spacing: 0.012em;
+        line-height: 1;
+        color: #fff;
+        text-shadow: 0 0 30px rgba(6, 8, 12, 0.9);
+      }
+
+      .hint {
+        position: fixed;
+        left: 50%;
+        bottom: 9%;
+        transform: translateX(-50%);
+        font-family: 'Zpix', ui-monospace, monospace;
+        font-size: 10px;
+        letter-spacing: 0.1em;
+        color: rgba(var(--cyan), 0.42);
+        z-index: 5;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="sky"></div>
+    <div class="dots"></div>
+    <div class="horizon"></div>
+
+    <div class="layer" id="haze"></div>
+    <div class="layer" id="halftone"></div>
+    <div class="layer" id="grain"></div>
+    <div class="layer" id="vignette"></div>
+
+    <div class="bar" id="bar">
+      <b>背景质感</b>
+      <span>同一套标题帧，只叠不同材质</span>
+      {VARIANTS.map((v) => <a href={`?v=${v.key}`} data-v={v.key}>{v.name}</a>)}
+      <label>强度 <input id="amount" type="range" min="0" max="100" step="5" value="45" /><b id="amount-v">45</b></label>
+    </div>
+
+    <div class="stage">
+      <h1 class="word">HuangChenRui</h1>
+    </div>
+
+    <div class="hint">1 颗粒 · 2 网点 · 3 体积雾 · 4 合成</div>
+
+    <script>
+      const params = new URLSearchParams(location.search);
+      const variant = (params.get('v') ?? '4') as '1' | '2' | '3' | '4';
+
+      for (const a of document.querySelectorAll<HTMLAnchorElement>('#bar a')) {
+        a.classList.toggle('is-on', a.dataset.v === variant);
+      }
+
+      /* ---------- 生成一张噪点贴图（一次性，256×256） ---------- */
+      function makeNoise(): string {
+        const size = 192;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return '';
+
+        const img = ctx.createImageData(size, size);
+        for (let i = 0; i < img.data.length; i += 4) {
+          const v = 120 + Math.random() * 135; /* 以中灰为基准，overlay 混合才不会偏色 */
+          img.data[i] = v;
+          img.data[i + 1] = v;
+          img.data[i + 2] = v;
+          img.data[i + 3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
+        return canvas.toDataURL('image/png');
+      }
+
+      const grain = document.getElementById('grain')!;
+      const noise = makeNoise();
+      if (noise) grain.style.backgroundImage = `url(${noise})`;
+      grain.style.backgroundSize = '192px 192px';
+
+      const haze = document.getElementById('haze')!;
+      const halftone = document.getElementById('halftone')!;
+      const vignette = document.getElementById('vignette')!;
+
+      let amount = 45;
+
+      function apply(): void {
+        const k = amount / 100;
+
+        const on = {
+          grain: variant === '1' || variant === '4',
+          halftone: variant === '2' || variant === '4',
+          haze: variant === '3' || variant === '4',
+          vignette: variant === '4',
+        };
+
+        grain.style.opacity = on.grain ? String(0.03 + k * 0.09) : '0';
+        halftone.style.opacity = on.halftone ? String(0.03 + k * 0.09) : '0';
+        halftone.style.backgroundSize = `${2 + (1 - k) * 3}px ${2 + (1 - k) * 3}px`;
+        haze.style.opacity = on.haze ? String(0.3 + k * 0.5) : '0';
+        vignette.style.opacity = on.vignette ? String(0.18 + k * 0.34) : '0';
+      }
+
+      const input = document.getElementById('amount') as HTMLInputElement | null;
+      const out = document.getElementById('amount-v');
+      input?.addEventListener('input', () => {
+        amount = Number(input.value);
+        if (out) out.textContent = String(amount);
+        apply();
+      });
+
+      apply();
+    </script>
+  </body>
+</html>

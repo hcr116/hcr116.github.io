@@ -353,11 +353,8 @@ const year = new Date().getFullYear();
   import { initTitleBreath } from '../scripts/title-breath';
   import { t as ct } from '../data/copy';
   import { initBgm, startBgmWhenReady, fadeOutBgm } from '../scripts/bgm';
-  import { initGear } from '../scripts/gear';
 
-  /* 标题页齿轮：常驻，压在 Rui 背后。
-     只多一层，不动字、不动菜单、不动启动序列的任何逻辑与样式。 */
-  initGear('a');
+  /* 齿轮已按本人要求从首页撤掉（示意代码保留在 scripts/gear.ts 里备用） */
 
   const tp = document.querySelector<HTMLElement>('[data-tp]');
   const root = document.documentElement;

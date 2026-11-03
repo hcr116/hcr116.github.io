@@ -1,0 +1,411 @@
+---
+/*
+  齿轮质感示意（/gear-tex/，noindex）
+  ------------------------------------------------------------------
+  同一个齿轮、同一个位置（Rui 背后、尺寸 50、细线），只换质感：
+    1 纯净     现状：连续 1.5px 细线
+    2 断线     线被切成小段，偶有墨点 —— 像版画压印没压实
+    3 网点     环带里铺细网点（印刷网屏），不是实心
+    4 双影错版 线条旁 1px 处有一道极淡的重影 —— 套色没对准
+  全部只用冷青，不加第二种颜色。
+*/
+const VARIANTS = [
+  { key: '1', name: '纯净' },
+  { key: '2', name: '断线' },
+  { key: '3', name: '网点' },
+  { key: '4', name: '双影错版' },
+];
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>齿轮质感</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      @font-face {
+        font-family: 'Zpix';
+        src: url('/fonts/zpix-subset.woff2') format('woff2');
+        font-display: swap;
+      }
+
+      :root {
+        --cyan: 198, 231, 243;
+        --ink: #eef4f8;
+        --serif: 'Songti SC', 'Noto Serif SC', 'Times New Roman', Georgia, serif;
+      }
+
+      * { box-sizing: border-box; }
+
+      html, body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #04050a;
+        color: var(--ink);
+      }
+
+      .sky {
+        position: fixed;
+        inset: 0;
+        background:
+          radial-gradient(120% 80% at 50% 18%, rgba(24, 34, 52, 0.85), transparent 62%),
+          radial-gradient(90% 60% at 50% 100%, rgba(10, 16, 26, 0.9), transparent 70%),
+          linear-gradient(180deg, #05070c 0%, #070a11 58%, #04050a 100%);
+      }
+
+      .horizon {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: 54%;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(var(--cyan), 0.5) 12%, rgba(var(--cyan), 0.85) 50%, rgba(var(--cyan), 0.5) 88%, transparent);
+        box-shadow: 0 0 24px rgba(var(--cyan), 0.25);
+      }
+
+      .scan {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 3px);
+        mix-blend-mode: screen;
+        opacity: 0.5;
+      }
+
+      .vignette {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(120% 90% at 50% 45%, transparent 40%, rgba(0, 0, 0, 0.75) 100%);
+      }
+
+      .bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: 0;
+        z-index: 40;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: center;
+        padding: 10px 22px;
+        background: rgba(4, 5, 9, 0.92);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        font-family: 'Zpix', ui-monospace, monospace;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        color: rgba(var(--cyan), 0.62);
+      }
+
+      .bar b { color: var(--ink); font-weight: normal; }
+      .bar span { opacity: 0.75; }
+
+      .bar a {
+        color: rgba(var(--cyan), 0.8);
+        text-decoration: none;
+        padding: 3px 10px;
+        border: 1px solid rgba(var(--cyan), 0.25);
+      }
+
+      .bar a.is-on {
+        color: #05060a;
+        background: rgb(var(--cyan));
+        border-color: rgb(var(--cyan));
+      }
+
+      .bar label { display: flex; gap: 8px; align-items: center; }
+      .bar input[type='range'] { width: 110px; accent-color: #9fd6ea; }
+
+      .stage {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding-top: 30px;
+      }
+
+      .wordbox {
+        position: relative;
+        display: inline-flex;
+        font-family: var(--serif);
+        font-size: clamp(48px, 8.4vw, 104px);
+        font-weight: 600;
+        letter-spacing: 0.012em;
+        line-height: 1;
+        white-space: nowrap;
+      }
+
+      .wordbox .part {
+        position: relative;
+        display: inline-block;
+        z-index: 1;
+      }
+
+      .gear {
+        position: absolute;
+        z-index: 0;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+      }
+
+      .gear svg { display: block; transform-origin: center; }
+
+      .hint {
+        position: fixed;
+        left: 50%;
+        bottom: 9%;
+        transform: translateX(-50%);
+        font-family: 'Zpix', ui-monospace, monospace;
+        font-size: 10px;
+        letter-spacing: 0.1em;
+        color: rgba(var(--cyan), 0.4);
+        z-index: 3;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="sky"></div>
+    <div class="horizon"></div>
+    <div class="scan"></div>
+    <div class="vignette"></div>
+
+    <div class="bar" id="bar">
+      <b>齿轮质感</b>
+      <span>同一颗、同一位置，只换质感</span>
+      {VARIANTS.map((v) => <a href={`?t=${v.key}`} data-t={v.key}>{v.name}</a>)}
+      <label>强度 <input id="amount" type="range" min="0" max="100" step="5" value="55" /><b id="amount-v">55</b></label>
+    </div>
+
+    <div class="stage">
+      <div class="wordbox" id="wordbox">
+        <span class="part">HuangChen</span>
+        <span class="part" id="tail">Rui</span>
+        <div class="gear" id="gear"></div>
+      </div>
+    </div>
+
+    <div class="hint">尺寸与主页一致（50）· 悬停菜单时齿轮会转到对应格</div>
+
+    <script>
+      const NS = 'http://www.w3.org/2000/svg';
+      const params = new URLSearchParams(location.search);
+      const texture = (params.get('t') ?? '1') as '1' | '2' | '3' | '4';
+
+      for (const a of document.querySelectorAll<HTMLAnchorElement>('#bar a')) {
+        a.classList.toggle('is-on', a.dataset.t === texture);
+      }
+
+      const gearEl = document.getElementById('gear')!;
+      const tail = document.getElementById('tail')!;
+
+      let amount = 55;   /* 0–100：断口长度 / 网点密度 / 重影距离 */
+      let teeth = 18;
+      let angle = 0;
+      let radius = 90;
+
+      /* 可复现的伪随机：同一份质感每次刷新都一样 */
+      let seed = 20261103;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
+
+      function gearPath(n: number, R: number): string {
+        const rootR = R * 0.88;
+        const step = (Math.PI * 2) / n;
+        const pts: string[] = [];
+        for (let i = 0; i < n; i += 1) {
+          const a = i * step;
+          for (const [rr, aa] of [
+            [rootR, a - step * 0.29],
+            [R, a - step * 0.16],
+            [R, a + step * 0.16],
+            [rootR, a + step * 0.29],
+          ] as Array<[number, number]>) {
+            pts.push(`${(Math.cos(aa) * rr).toFixed(2)},${(Math.sin(aa) * rr).toFixed(2)}`);
+          }
+        }
+        return `M${pts.join(' L')} Z`;
+      }
+
+      function svgEl<K extends keyof SVGElementTagNameMap>(tag: K): SVGElementTagNameMap[K] {
+        return document.createElementNS(NS, tag);
+      }
+
+      function build(): void {
+        seed = 20261103;
+        const R = radius;
+        const d = gearPath(teeth, R);
+        const size = R * 2.3;
+
+        const svg = svgEl('svg');
+        svg.setAttribute('viewBox', `${-size / 2} ${-size / 2} ${size} ${size}`);
+        svg.setAttribute('width', String(size));
+        svg.setAttribute('height', String(size));
+
+        const defs = svgEl('defs');
+
+        /* 网点图案（③ 用）：小点铺成的网屏 */
+        const pat = svgEl('pattern');
+        pat.setAttribute('id', 'dots');
+        const cell = 6 - (amount / 100) * 3; /* 强度越高，点越密 */
+        pat.setAttribute('width', String(cell));
+        pat.setAttribute('height', String(cell));
+        pat.setAttribute('patternUnits', 'userSpaceOnUse');
+        const dot = svgEl('circle');
+        dot.setAttribute('cx', String(cell / 2));
+        dot.setAttribute('cy', String(cell / 2));
+        dot.setAttribute('r', String(0.55 + (amount / 100) * 0.55));
+        dot.setAttribute('fill', 'rgba(198,231,243,0.5)');
+        pat.append(dot);
+        defs.append(pat);
+
+        /* 扫描线遮罩（③ 叠一层，和页面扫描线同频） */
+        const mask = svgEl('mask');
+        mask.setAttribute('id', 'scanmask');
+        const mr = svgEl('rect');
+        mr.setAttribute('x', String(-size / 2));
+        mr.setAttribute('y', String(-size / 2));
+        mr.setAttribute('width', String(size));
+        mr.setAttribute('height', String(size));
+        mr.setAttribute('fill', 'white');
+        mask.append(mr);
+        defs.append(mask);
+
+        svg.append(defs);
+
+        const group = svgEl('g');
+        group.setAttribute('transform-origin', 'center');
+
+        /* —— 本体：所有质感共用的齿廓线 —— */
+        const outline = svgEl('path');
+        outline.setAttribute('d', d);
+        outline.setAttribute('fill', 'none');
+        outline.setAttribute('stroke', 'rgba(198,231,243,0.30)');
+        outline.setAttribute('stroke-width', '1.5');
+        outline.setAttribute('stroke-linejoin', 'round');
+
+        if (texture === '2') {
+          /* 断线：把线切成一小段一小段 */
+          const dash = 3 + (1 - amount / 100) * 6;
+          outline.setAttribute('stroke-dasharray', `${dash} ${3 + (amount / 100) * 5}`);
+          outline.setAttribute('stroke-linecap', 'butt');
+        }
+
+        if (texture === '3') {
+          /* 网点：环带铺网屏 */
+          const band = svgEl('path');
+          band.setAttribute('d', d);
+          band.setAttribute('fill', 'url(#dots)');
+          band.setAttribute('opacity', '0.85');
+          group.append(band);
+        }
+
+        group.append(outline);
+
+        if (texture === '4') {
+          /* 双影错版：旁边 1px 一道极淡的重影 */
+          const ghost = svgEl('path');
+          ghost.setAttribute('d', d);
+          ghost.setAttribute('fill', 'none');
+          ghost.setAttribute('stroke', 'rgba(198,231,243,0.13)');
+          ghost.setAttribute('stroke-width', '1.2');
+          const off = 0.6 + (amount / 100) * 1.4;
+          ghost.setAttribute('transform', `translate(${off} ${off * 0.6})`);
+          group.insertBefore(ghost, outline);
+        }
+
+        /* 内圈 + 辐条（保留机械感，同样受质感影响） */
+        for (const k of [0.74, 0.46]) {
+          const c = svgEl('circle');
+          c.setAttribute('r', String(R * 0.88 * k));
+          c.setAttribute('fill', 'none');
+          c.setAttribute('stroke', `rgba(198,231,243,${k === 0.74 ? 0.16 : 0.2})`);
+          c.setAttribute('stroke-width', '1.2');
+          if (texture === '2') c.setAttribute('stroke-dasharray', `${4 + amount / 40} ${3 + amount / 40}`);
+          group.append(c);
+        }
+
+        const spokes = Math.max(6, Math.round(teeth / 3));
+        for (let i = 0; i < spokes; i += 1) {
+          const a = (i / spokes) * Math.PI * 2;
+          const l = svgEl('line');
+          l.setAttribute('x1', String(Math.cos(a) * R * 0.88 * 0.46));
+          l.setAttribute('y1', String(Math.sin(a) * R * 0.88 * 0.46));
+          l.setAttribute('x2', String(Math.cos(a) * R * 0.88 * 0.93));
+          l.setAttribute('y2', String(Math.sin(a) * R * 0.88 * 0.93));
+          l.setAttribute('stroke', 'rgba(198,231,243,0.11)');
+          l.setAttribute('stroke-width', '1');
+          group.append(l);
+        }
+
+        /* 断线质感：加几颗墨点，像压印时掉的墨 */
+        if (texture === '2') {
+          for (let i = 0; i < 14; i += 1) {
+            const a = rand() * Math.PI * 2;
+            const rr = R * (0.9 + rand() * 0.06);
+            const s = svgEl('rect');
+            s.setAttribute('x', String(Math.cos(a) * rr));
+            s.setAttribute('y', String(Math.sin(a) * rr));
+            s.setAttribute('width', '1.4');
+            s.setAttribute('height', '1.4');
+            s.setAttribute('fill', 'rgba(198,231,243,0.35)');
+            group.append(s);
+          }
+        }
+
+        svg.append(group);
+        gearEl.textContent = '';
+        gearEl.append(svg);
+        rotate(angle, 0);
+      }
+
+      function rotate(deg: number, ms: number): void {
+        angle = deg;
+        const svg = gearEl.querySelector('svg');
+        if (!svg) return;
+        svg.style.transition = ms ? `transform ${ms}ms cubic-bezier(.22,.9,.2,1)` : 'none';
+        svg.style.transform = `rotate(${deg}deg)`;
+      }
+
+      function layout(): void {
+        const t = tail.getBoundingClientRect();
+        const box = document.getElementById('wordbox')!.getBoundingClientRect();
+        /* 与主页同一条公式：max(字高×1.05, Rui 宽×1.3) × 0.5 */
+        radius = Math.max(t.height * 1.05, t.width * 1.3) * 0.5;
+        const size = radius * 2.3;
+        gearEl.style.width = `${size}px`;
+        gearEl.style.height = `${size}px`;
+        gearEl.style.left = `${t.left - box.left + t.width / 2}px`;
+        gearEl.style.top = `${t.top - box.top + t.height / 2}px`;
+        build();
+      }
+
+      /* 嗒：每 2.2 秒转一格 */
+      window.setInterval(() => {
+        rotate(angle + 360 / teeth, 260);
+      }, 2200);
+
+      const amountInput = document.getElementById('amount') as HTMLInputElement | null;
+      const amountOut = document.getElementById('amount-v');
+      amountInput?.addEventListener('input', () => {
+        amount = Number(amountInput.value);
+        if (amountOut) amountOut.textContent = String(amount);
+        build();
+      });
+
+      window.addEventListener('resize', layout);
+      document.fonts?.ready.then(() => layout());
+      layout();
+      window.setTimeout(layout, 300);
+    </script>
+  </body>
+</html>
