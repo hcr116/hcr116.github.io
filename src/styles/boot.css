@@ -1409,10 +1409,6 @@ html.is-booting {
    层级：字的下面（chroma 在 -1，齿轮在 -2），所以不会挡字。
    ========================================================================== */
 
-.tp-word.has-gear {
-  isolation: isolate;
-}
-
 .tp-gear {
   position: absolute;
   z-index: -2;

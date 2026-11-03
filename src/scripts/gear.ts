@@ -154,7 +154,7 @@ export function initGear(variant: GearVariant): void {
   layer.dataset.variant = variant;
   word.append(layer);
 
-  word.classList.add('has-gear');
+  /* 不动字的任何 class / 样式：齿轮只是多出来的一层 */
 
   const state = { angle: 0, target: 0, locked: false, teeth: 20 };
   const ALPHA = 0.14;
@@ -163,7 +163,8 @@ export function initGear(variant: GearVariant): void {
 
   const place = (): void => {
     const { cx, cy, size } = measureRui(word);
-    const r = Math.max(34, Math.min(96, size * 0.92));
+    /* 尺寸系数 0.5：以 Rui 的宽度为基准再砍一半（本人定的） */
+    const r = Math.max(26, size * 0.5);
     layer.style.left = `${cx}px`;
     layer.style.top = `${cy}px`;
     layer.dataset.radius = String(r);
@@ -264,7 +265,24 @@ export function initGear(variant: GearVariant): void {
   if (document.fonts) void document.fonts.ready.then(() => place());
 
   place();
-  window.requestAnimationFrame(() => layer.classList.add('is-ready'));
+
+  /* 跟标题帧同步出现：等 .tp 的 data-phase 到 4（或 6 秒兜底），不碰启动逻辑 */
+  const tp = document.querySelector('.tp');
+  const ready = () => layer.classList.add('is-ready');
+  if (tp?.getAttribute('data-phase') === '4') {
+    ready();
+  } else if (tp) {
+    const mo = new MutationObserver(() => {
+      if (tp.getAttribute('data-phase') === '4') {
+        mo.disconnect();
+        ready();
+      }
+    });
+    mo.observe(tp, { attributes: true, attributeFilter: ['data-phase'] });
+    window.setTimeout(ready, 6000);
+  } else {
+    ready();
+  }
   /* 字会随启动序列的缩放变化，多量几次对齐 */
   window.setTimeout(place, 1200);
   window.setTimeout(place, 2600);

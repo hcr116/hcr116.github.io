@@ -197,17 +197,14 @@
 
             <filter id="${id}-wear" x="-20%" y="-20%" width="140%" height="140%">
               <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="4" result="n"/>
-              <feDisplacementMap in="SourceGraphic" in2="n" scale="${(wear / 100) * 14}" xChannelSelector="R" yChannelSelector="G"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="${(wear / 100) * 5}" xChannelSelector="R" yChannelSelector="G"/>
             </filter>
 
-            <filter id="${id}-grain" x="-20%" y="-20%" width="140%" height="140%">
-              <feTurbulence type="fractalNoise" baseFrequency="0.038" numOctaves="3" seed="4" result="n"/>
-              <feDisplacementMap in="SourceGraphic" in2="n" scale="${(wear / 100) * 12}" result="worn" xChannelSelector="R" yChannelSelector="G"/>
-
-              <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9" result="fv"/>
+            <filter id="${id}-grain" x="-10%" y="-10%" width="120%" height="120%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="9" result="fv"/>
               <feColorMatrix in="fv" type="matrix" result="fvAlpha"
-                values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0.7 0.7 0.7 0 -0.55"/>
-              <feComposite in="worn" in2="fvAlpha" operator="out"/>
+                values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.4 0 0 0 -0.62"/>
+              <feComposite in="SourceGraphic" in2="fvAlpha" operator="in"/>
             </filter>
           </defs>`;
 
@@ -219,24 +216,20 @@
             <circle r="${R * 0.74}" fill="none" stroke="rgba(198,231,243,0.15)" stroke-width="1.2"/>
             <circle r="${R * 0.46}" fill="none" stroke="rgba(198,231,243,0.2)" stroke-width="1.2"/>`;
         } else {
-          const filter = kind === 2 ? '' : kind === 3 ? `filter="url(#${id}-wear)"` : `filter="url(#${id}-grain)"`;
-          const hatch =
-            kind >= 3
-              ? `<g opacity="0.18" clip-path="url(#${id}-clip)">
-                   ${Array.from({ length: 26 }, (_, i) => {
-                     const a = (i / 26) * 360;
-                     return `<line x1="0" y1="0" x2="${(Math.cos((a * Math.PI) / 180) * R).toFixed(1)}" y2="${(Math.sin((a * Math.PI) / 180) * R).toFixed(1)}" stroke="rgba(230,248,255,0.5)" stroke-width="0.8"/>`;
-                   }).join('')}
-                 </g>`
+          const filter = kind === 2 ? '' : kind === 3 ? `filter="url(#${id}-wear)"` : `filter="url(#${id}-wear)"`;
+
+          /* ④ 在磨损之上再叠一层"麻点"，而不是把边缘啃掉 */
+          const speckle =
+            kind === 4
+              ? `<path d="${d}" fill="rgba(220,244,255,0.55)" filter="url(#${id}-grain)" opacity="0.5"/>`
               : '';
 
           body = `
-            <defs><clipPath id="${id}-clip"><path d="${d}"/></clipPath></defs>
             <g ${filter}>
               <path d="${d}" fill="url(#${id}-metal)" stroke="rgba(198,231,243,0.5)" stroke-width="1.1" stroke-linejoin="round"/>
-              ${hatch}
               <circle r="${R * 0.46}" fill="none" stroke="rgba(198,231,243,0.34)" stroke-width="1.6"/>
               <circle r="${R * 0.2}" fill="none" stroke="rgba(198,231,243,0.4)" stroke-width="1.4"/>
+              ${speckle}
             </g>`;
         }
 
