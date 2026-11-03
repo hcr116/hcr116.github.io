@@ -211,8 +211,8 @@ const VARIANTS = [
       <b>齿轮预览</b>
       <span>把鼠标放到下面的菜单上</span>
       <label style="display:flex;gap:8px;align-items:center">大小
-        <input id="size" type="range" min="50" max="120" step="2" value="78" />
-        <b id="size-v">78</b>
+        <input id="size" type="range" min="50" max="120" step="2" value="50" />
+        <b id="size-v">50</b>
       </label>
       {VARIANTS.map((v) => <a href={`?v=${v.key}`} data-v={v.key}>{v.name}</a>)}
     </div>
@@ -315,7 +315,7 @@ const VARIANTS = [
 
       let radius = 150;
       /* 齿轮大小系数：1 = 以 Rui 的宽度为基准 */
-      let sizeFactor = 0.78;
+      let sizeFactor = 0.5;
       let teeth = 20;
       let angle = 0;
       let target = 0;

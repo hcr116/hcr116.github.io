@@ -112,36 +112,35 @@ function ringSvg(r: number, alpha: number): SVGSVGElement {
 }
 
 /**
- * 量出 "Rui" 这三个字母在字里的位置（用 Range 取子串矩形，最准）
- * 找不到就退回整字的右三分之一。
+ * 量出 "Rui" 这三个字母的宽度与中心。
+ *
+ * ⚠️ 不能用 Range 的矩形：标题帧在启动序列里会被 CSS 变换缩放，
+ * Range 量到的是**缩放后**的尺寸，结果齿轮只有一半大（踩过）。
+ * 这里用 canvas 按当前字号量文字宽度 —— 不受任何变换影响。
  */
-function measureRui(word: HTMLElement): { cx: number; cy: number; size: number } {
+function measureRui(word: HTMLElement): { cx: number; cy: number; w: number; h: number } {
   const host = word.querySelector<HTMLElement>('.w-a') ?? word;
-  const text = host.textContent ?? '';
-  const at = text.toLowerCase().lastIndexOf('rui');
-
   const box = word.getBoundingClientRect();
+  const cs = getComputedStyle(host);
 
-  if (at > 0 && host.firstChild?.nodeType === Node.TEXT_NODE) {
-    const node = host.firstChild;
-    const range = document.createRange();
-    try {
-      range.setStart(node, at);
-      range.setEnd(node, Math.min(text.length, at + 3));
-      const rect = range.getBoundingClientRect();
-      if (rect.width > 0) {
-        return {
-          cx: rect.left + rect.width / 2 - box.left,
-          cy: rect.top + rect.height / 2 - box.top,
-          size: Math.max(rect.width, rect.height),
-        };
-      }
-    } catch {
-      /* 落到下面兜底 */
-    }
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  let w = 0;
+  if (ctx) {
+    ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    w = ctx.measureText('Rui').width;
   }
+  if (!w || !Number.isFinite(w)) w = parseFloat(cs.fontSize) * 1.6;
 
-  return { cx: box.width * 0.82, cy: box.height * 0.5, size: box.height * 0.6 };
+  const fontSize = parseFloat(cs.fontSize) || box.height;
+
+  /* 字是左对齐写的，Rui 在尾巴上：圆心 = 右边缘往回半个宽度 */
+  return {
+    cx: box.width - w / 2,
+    cy: box.height / 2,
+    w,
+    h: fontSize,
+  };
 }
 
 export function initGear(variant: GearVariant): void {
@@ -162,9 +161,16 @@ export function initGear(variant: GearVariant): void {
   let smalls: HTMLElement[] = [];
 
   const place = (): void => {
-    const { cx, cy, size } = measureRui(word);
-    /* 尺寸系数 0.5：以 Rui 的宽度为基准再砍一半（本人定的） */
-    const r = Math.max(26, size * 0.5);
+    const { cx, cy, w, h } = measureRui(word);
+    /* 和 /gear-preview/ 里完全一致的公式：基准 = max(字高×1.05, Rui 宽×1.3)，
+       再乘系数（本人定的 50%）。 */
+    const r = Math.max(h * 1.05, w * 1.3) * 0.5;
+
+    /* 必须显式给宽高：只给 left/top 时，绝对定位盒子会被父级右边缘挤窄，
+       齿轮就只剩几十像素（踩过一次）。 */
+    const boxSize = r * 2.3;
+    layer.style.width = `${boxSize}px`;
+    layer.style.height = `${boxSize}px`;
     layer.style.left = `${cx}px`;
     layer.style.top = `${cy}px`;
     layer.dataset.radius = String(r);
@@ -264,11 +270,28 @@ export function initGear(variant: GearVariant): void {
   window.addEventListener('resize', () => place());
   if (document.fonts) void document.fonts.ready.then(() => place());
 
+  /* 字的大小在启动序列里会变（字号过渡 + 缩放），
+     用 ResizeObserver 盯着，等它稳定下来再定齿轮尺寸 —— 比猜时间点靠谱。 */
+  if ('ResizeObserver' in window) {
+    let settle = 0;
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(settle);
+      settle = window.setTimeout(() => place(), 160);
+    });
+    ro.observe(word);
+  }
+
   place();
 
   /* 跟标题帧同步出现：等 .tp 的 data-phase 到 4（或 6 秒兜底），不碰启动逻辑 */
   const tp = document.querySelector('.tp');
-  const ready = () => layer.classList.add('is-ready');
+  /* 标题帧落位后字会从启动字号长到最终字号，所以要再量几次，否则齿轮按小字号算，会偏小 */
+  const ready = () => {
+    layer.classList.add('is-ready');
+    window.setTimeout(place, 260);
+    window.setTimeout(place, 900);
+    window.setTimeout(place, 1800);
+  };
   if (tp?.getAttribute('data-phase') === '4') {
     ready();
   } else if (tp) {
