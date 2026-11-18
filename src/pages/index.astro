@@ -228,11 +228,9 @@ const year = new Date().getFullYear();
     </div>
 
     <!-- 屏幕质感 -->
-    <div class="tp-grain" aria-hidden="true"></div>
     <div class="tp-crt" aria-hidden="true"></div>
     <div class="tp-scan" aria-hidden="true"></div>
     <div class="tp-vignette" aria-hidden="true"></div>
-    <div class="tp-flicker" aria-hidden="true"></div>
 
     <!-- ============================================================
          V3「仪式」示意层：默认全部隐藏，加 ?look=3 才出现。
@@ -282,14 +280,10 @@ const year = new Date().getFullYear();
         <span class="c">{LOGO}</span>
       </span>
       <span class="w-a">{LOGO}</span>
-      <span class="w-b" aria-hidden="true">{LOGO}</span>
-      <!-- 反白块：右段整块刷白，字母在块里被挖空 -->
+      <!-- 待机时留在 Rui 右侧的一小段固定反白。 -->
       <span class="w-slab" aria-hidden="true">
         <span class="w-slab-bg"></span>
         <span class="w-slab-txt">{LOGO}</span>
-      </span>
-      <span class="w-blocks" aria-hidden="true">
-        {Array.from({ length: 6 }, () => <i />)}
       </span>
       <span class="slice" aria-hidden="true"><span>{LOGO}</span></span>
     </h1>
@@ -304,9 +298,7 @@ const year = new Date().getFullYear();
         <span class="txt" data-type="Press Any Button"></span>
       </span>
       <span class="pressline" aria-hidden="true"></span>
-      <span class="streak" aria-hidden="true">
-        {Array.from({ length: 10 }, () => <i />)}
-      </span>
+      <span class="streak" aria-hidden="true"></span>
     </p>
 
     <!-- 点过之后：同一行换成菜单。五项全会话可点，阿比斯带信号动效 -->
@@ -349,7 +341,7 @@ const year = new Date().getFullYear();
 
 <script>
   import '../scripts/menu-glitch';
-  import { initSky, initCorruption, startFault } from '../scripts/title-scene';
+  import { initSky, startFault } from '../scripts/title-scene';
   import { initTitleBreath } from '../scripts/title-breath';
   import { t as ct } from '../data/copy';
   import { initBgm, startBgmWhenReady, fadeOutBgm } from '../scripts/bgm';
@@ -359,14 +351,11 @@ const year = new Date().getFullYear();
   const tp = document.querySelector<HTMLElement>('[data-tp]');
   const root = document.documentElement;
 
-  /* 降级已移除：这个站永远走完整动效（用户明确要求：有且只有动效）。 */
-  const reduce = false;
-
   if (tp) {
     const KEY = 'hcr:boot:v1';
     /* ---------------- 音乐：只在标题画面起播 ----------------
      * 加载/自检那一段不响（用户明确要求）。所以在标题帧落位的地方调这里，
-     * 而不是在页面一加载就初始化。渐入 2.4s，见 scripts/bgm.ts。 */
+     * 而不是在页面一加载就初始化。 */
     let musicOn = false;
     const startTitleMusic = (): void => {
       if (musicOn) return;
@@ -401,7 +390,11 @@ const year = new Date().getFullYear();
 
     const lines = [...tp.querySelectorAll<HTMLElement>('.bl')];
     const logEl = tp.querySelector<HTMLElement>('[data-log]');
+    const loadingEl = tp.querySelector<HTMLElement>('.tp-loading');
     const pressEl = tp.querySelector<HTMLElement>('[data-press]');
+    const pressText = pressEl?.querySelector<HTMLElement>('.txt');
+    const pressSmear = pressEl?.querySelector<HTMLElement>('.smear');
+    const pressLabel = pressText?.dataset.type ?? 'Press Any Button';
 
     /* 权限等级：纯叙事，默认 4。访问 ?lv=10 会写进 localStorage，下次开机还是 10。
      * 它不控制任何内容的可见性（真东西根本不在产物里），只改这一行自检文案。 */
@@ -421,28 +414,18 @@ const year = new Date().getFullYear();
       lvLine.dataset.text = text;
       lvLine.textContent = text;
     }
-    const wordEl = tp.querySelector<HTMLElement>('.tp-word');
     const faultEl = tp.querySelector<HTMLElement>('[data-fault]');
     const skyEl = tp.querySelector<HTMLCanvasElement>('[data-sky]');
-    const timers: number[] = [];
     let phase = 1;
     let done = false;
     let aborted = false;
+    let titleReady = false;
 
-    const sleep = (ms: number) =>
-      new Promise<void>((resolve) => {
-        // 不登记进 timers：这是序列自己的节拍，被 clearTimers 掐掉的话
-        // await 永远不 resolve，序列就卡在「黑场」那一步，屏幕再也不会亮回来。
-        window.setTimeout(resolve, ms);
-      });
+    const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
     const setPhase = (n: number) => {
       phase = n;
       tp.setAttribute('data-phase', String(n));
-    };
-
-    const clearTimers = () => {
-      while (timers.length) window.clearTimeout(timers.pop());
     };
 
     /* ---------------- LOADING 那行：点点自己跳 ----------------
@@ -475,11 +458,7 @@ const year = new Date().getFullYear();
       dotTimer = 0;
     };
 
-    /* ---------------- 星空 + 常驻腐蚀 + 标题色散 ---------------- */
-
     if (skyEl) initSky(skyEl);
-    if (wordEl) initCorruption(wordEl, tp);
-    startLogoChroma();
 
     /* ---------------- 音量 ---------------- */
     /* ---------------- 地平线（只作视觉轴，不再是音量条） ---------------- */
@@ -487,11 +466,8 @@ const year = new Date().getFullYear();
     // 音量/键盘调节已经撤掉：地平线现在只是那条横线，--vol 固定 0.5 给雾和水面定量。
     tp.style.setProperty('--vol', '0.5');
 
-    /* ---------------- 自检：逐字打出来（参考的做法） ----------------
-     * 每行从左往右长，14ms/字；前沿会随机闪一个"错字"（参考里就是先错后对）。
-     * 行与行之间 118ms，首行之后先停 0.7 秒再开始刷屏。
-     */
-    const CHAR_MS = 30;
+    /* 每行逐字扫入，偶尔在前沿闪一个未锁定的字符。 */
+    const CHAR_MS = 19;
     const WRONG_POOL = '系统检查读取载入索引通过档位模组素材记录验证渲染战备完成';
 
     const lineStart = new WeakMap<HTMLElement, number>();
@@ -528,7 +504,7 @@ const year = new Date().getFullYear();
         el.classList.add('on');
       }
       logEl?.classList.remove('is-out');
-      tp.querySelector('.tp-loading')?.classList.remove('is-out');
+      loadingEl?.classList.remove('is-out');
     };
 
     const FAULT_TEXT = ct('home.fault', 'PORTFOLIO · HUANG CHENRUI · 战斗策划');
@@ -542,8 +518,6 @@ const year = new Date().getFullYear();
      * 用独立的 translate 属性而不是 transform，免得和淡入的 translateY 打架。
      */
     const startWobble = (): (() => void) => {
-      if (reduce) return () => {};
-
       const settled = new WeakMap<HTMLElement, number>();
       let stopped = false;
 
@@ -589,227 +563,115 @@ const year = new Date().getFullYear();
       };
     };
 
-    /* ---------------- 标题的色散与抖动 ----------------
-     * 参考里 logo 是"两档"：
-     *   稳定  明显色偏的亮像素约 1.2%（红/青各偏 0.6~0.9px）
-     *   爆发  约 10%（偏到 2px，同时横切一刀 + 整体错 1px），持续 2~4 帧
-     * 用两份染色文字副本 + blur 去做，出来的彩边是糊的，像色度抽样。
-     */
-    function startLogoChroma(): () => void {
-      if (reduce) return () => {};
-      const chroma = wordEl?.querySelector<HTMLElement>('.chroma');
-      const red = chroma?.querySelector<HTMLElement>('.r');
-      const cyan = chroma?.querySelector<HTMLElement>('.c');
-      const slice = wordEl?.querySelector<HTMLElement>('.slice');
-      if (!wordEl || !red || !cyan || !slice) return () => {};
-
-      let stopped = false;
-      let burst = 0;
-      let next = 14 + Math.floor(Math.random() * 12);
-
-      const tick = () => {
-        if (stopped) return;
-        window.setTimeout(tick, 40);
-        if (document.hidden) return;
-
-        if (burst > 0) burst -= 1;
-        else if (--next <= 0) {
-          burst = 2 + Math.floor(Math.random() * 3);
-          next = 26 + Math.floor(Math.random() * 16);
-        }
-        const hot = burst > 0;
-
-        // 红/青各偏多少
-        const cx = hot ? 1.7 + Math.random() * 0.7 : 0.55 + Math.random() * 0.35;
-        const alpha = hot ? 0.42 : 0.15;
-        const blur = hot ? 1.15 : 0.65;
-        red.style.transform = `translateX(${(-cx).toFixed(2)}px)`;
-        cyan.style.transform = `translateX(${cx.toFixed(2)}px)`;
-        red.style.opacity = String(alpha);
-        cyan.style.opacity = String(alpha);
-        red.style.filter = `blur(${blur}px)`;
-        cyan.style.filter = `blur(${blur}px)`;
-
-        // 爆发：切一条横带错开 + 整体错 1px
-        if (hot) {
-          slice.style.display = 'block';
-          const top = 22 + Math.random() * 46;
-          const h = 4 + Math.random() * 9;
-          slice.style.clipPath = `inset(${top.toFixed(0)}% 0 ${(100 - top - h).toFixed(0)}% 0)`;
-          slice.style.transform = `translateX(${((Math.random() < 0.5 ? -1 : 1) * (1 + Math.random() * 2)).toFixed(1)}px)`;
-          wordEl.style.transform = `translate(-50%, -0.022em) translateX(${(Math.random() < 0.5 ? -1 : 1)}px)`;
-        } else {
-          slice.style.display = 'none';
-          wordEl.style.transform = 'translate(-50%, -0.022em)';
-        }
-      };
-
-      tick();
-      return () => {
-        stopped = true;
-        if (slice) slice.style.display = 'none';
-      };
-    }
-
     const runSequence = async () => {
-      // ① 只有 LOADING 的空镜（CSS 负责淡入）
       startDots();
       startLogTyping();
-      // 黑幕 1s 淡出 → LOADING 1s 起淡入 0.8s（1800ms 到位）→ 再停 200ms
-      await sleep(2000);
+      const stopWobble = startWobble();
+      await sleep(1820);
       if (aborted) return;
 
-      // ② 首行先单独出，停 0.7 秒，然后逐行刷：
-      //    一行打完才起下一行（严格串行，不叠在一起打）
       const [first, ...rest] = lines;
       const typeLine = async (el: HTMLElement) => {
         el.classList.add('on');
         lineStart.set(el, performance.now());
-        const len = (el.dataset.text ?? '').length;
-        await sleep(len * CHAR_MS + 50);
+        await sleep((el.dataset.text ?? '').length * CHAR_MS + 36);
       };
 
       if (first) await typeLine(first);
-      await sleep(700);
-      for (const el of rest) {
+      await sleep(520);
+      for (const [index, el] of rest.entries()) {
         if (aborted) return;
         await typeLine(el);
+        // 索引与素材、排查与验证分批，最后一行单独落下。
+        if (index === 4 || index === 9) await sleep(160);
+        if (index === rest.length - 2) await sleep(260);
       }
 
-      // ③ 满屏停留
-      await sleep(2300);
+      await sleep(920);
       if (aborted) return;
 
-      // ④ 整块淡出
       typingOn = false;
       stopDots();
-      tp.querySelector('.tp-loading')?.classList.add('is-out');
+      stopWobble();
+      loadingEl?.classList.add('is-out');
       logEl?.classList.add('is-out');
-      await sleep(860);
+      tp.classList.add('is-boot-fading');
+      await sleep(620);
       if (aborted) return;
 
-      // ⑤ 黑场
       tp.classList.add('is-blackout');
-      await sleep(680);
+      await sleep(360);
       if (aborted) return;
 
-      // ⑥ 系统读取中
       tp.classList.remove('is-blackout');
       setPhase(2);
-      await sleep(1500);
+      await sleep(1120);
       if (aborted) return;
 
-      // ⑦ 黑场 → 一行乱码
       tp.classList.add('is-blackout');
-      setPhase(3);
-      await sleep(420);
+      await sleep(200);
       if (aborted) return;
+      setPhase(3);
       tp.classList.remove('is-blackout');
-      const stopFault = faultEl ? startFault(faultEl, FAULT_TEXT) : () => {};
-      await sleep(1250);
+      const stopFault = faultEl ? startFault(faultEl, FAULT_TEXT, 760) : () => {};
+      await sleep(900);
       stopFault();
       if (aborted) return;
 
-      // ⑧ 标题闪入
-      tp.classList.add('is-blackout');
       setPhase(4);
-      await sleep(280);
-      if (aborted) return;
-      tp.classList.remove('is-blackout');
       tp.classList.add('is-flash');
-      await sleep(480);
+      await sleep(320);
+      if (aborted) return;
       tp.classList.remove('is-flash');
-      tp.classList.add('is-grown');
-      startTitleMusic();
+      revealTitle();
       void typePress();
     };
 
-    /* ---------------- PRESS ANY BUTTON：线先到 → 逐字打出来 ----------------
-     * 照原版的节奏：
-     *   ① 线先从中间向两侧展开（300ms），两端圆点随后浮现
-     *   ② 再开始逐字，65ms/字；每个字先闪现一个"错字"约 30ms 再改正
-     *   ③ 打字期间两侧有横向拖影，打完仍会零星闪
-     */
     const PRESS_POOL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
-    const sleep2 = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+    const revealTitle = () => {
+      titleReady = true;
+      tp.classList.add('is-grown');
+      startTitleMusic();
+    };
+
+    const fillPress = () => {
+      if (pressText) pressText.textContent = pressLabel;
+      if (pressSmear) pressSmear.textContent = '';
+      pressEl?.classList.add('is-line', 'done');
+    };
 
     const typePress = async () => {
-      const txt = tp.querySelector<HTMLElement>('.tp-press .txt');
-      const smear = tp.querySelector<HTMLElement>('.tp-press .smear');
-      const streak = tp.querySelector<HTMLElement>('.tp-press .streak');
-      if (!txt || !smear) return;
-
-      const chars = [...(txt.dataset.type ?? 'Press Any Button')];
-
-      // ① 线先到
+      if (!pressText || !pressSmear) return;
       pressEl?.classList.add('is-line');
-      await sleep2(300);
-
-      // ② 逐字，前沿错字
-      txt.textContent = '';
-      smear.textContent = '';
-      for (let i = 0; i < chars.length; i += 1) {
+      await sleep(230);
+      for (let i = 0; i < pressLabel.length; i += 1) {
+        if (aborted) return;
         const ghost = PRESS_POOL[Math.floor(Math.random() * PRESS_POOL.length)];
-        txt.textContent = chars.slice(0, i).join('') + ghost;
-        smear.textContent = txt.textContent;
-        await sleep2(28);
-
-        txt.textContent = chars.slice(0, i + 1).join('');
-        smear.textContent = txt.textContent;
-        await sleep2(37);
+        pressText.textContent = pressLabel.slice(0, i + 1);
+        pressSmear.textContent = pressLabel[i] === ' ' ? '' : pressLabel.slice(0, i) + ghost;
+        await sleep(35);
       }
-
-      pressEl?.classList.add('done');
-
-      // ③ 打字期间与之后，两侧零星拖影
-      const bits = [...(streak?.querySelectorAll<HTMLElement>('i') ?? [])];
-      const drawStreak = (alive: number) => {
-        for (const b of bits) {
-          if (Math.random() > alive) {
-            b.style.opacity = '0';
-            continue;
-          }
-          b.style.left = `${(Math.random() * 100).toFixed(1)}%`;
-          b.style.width = `${(4 + Math.random() * 22).toFixed(1)}%`;
-          b.style.top = `${(30 + Math.random() * 34).toFixed(0)}%`;
-          b.style.opacity = String(0.12 + Math.random() * 0.4);
-        }
-      };
-      for (let i = 0; i < 8; i += 1) {
-        drawStreak(0.5);
-        await sleep2(90);
-      }
-      const idle = window.setInterval(() => drawStreak(0.28), 140);
-      window.setTimeout(() => {
-        window.clearInterval(idle);
-        for (const b of bits) b.style.opacity = '0';
-      }, 5200);
+      if (!aborted) fillPress();
     };
 
     const enterHome = () => {
-      // 收尾兜底：序列可能正好卡在「黑场」中间被点了，这里必须把遮罩摘掉
       aborted = true;
-      clearTimers();
-      tp.classList.remove('is-blackout', 'is-flash');
-      tp.setAttribute('data-state', 'home');
-      tp.setAttribute('data-phase', '4');
-      tp.classList.add('is-grown');
-      startTitleMusic();
+      tp.classList.add('is-confirmed');
+      fillPress();
+      tp.dataset.state = 'home';
       root.classList.remove('is-booting');
       try {
         localStorage.setItem(KEY, '1');
       } catch {
         /* 隐私模式 */
       }
-      audio.start();
     };
 
-    // 只认标题帧那一次点击；前面几帧不许跳过
     const advance = () => {
-      if (done || phase < 4) return;
+      if (done || !titleReady) return;
       done = true;
-      enterHome(); // 里面会 aborted = true + clearTimers + 摘遮罩
+      enterHome();
     };
 
     const params = new URLSearchParams(location.search);
@@ -817,23 +679,16 @@ const year = new Date().getFullYear();
     if (root.getAttribute('data-boot') === 'skip') {
       // 已经看过的访客：直接落在首页状态
       done = true;
-      clearTimers();
       fillAll();
-      tp.setAttribute('data-phase', '4');
+      setPhase(4);
       tp.setAttribute('data-state', 'home');
-      tp.classList.add('is-grown');
-      startTitleMusic();
-      window.addEventListener('pointerdown', () => audio.start(), { once: true });
+      revealTitle();
     } else if (params.get('state') === 'home') {
       // 调试：?state=home 直接看菜单状态
       fillAll();
       setPhase(4);
-      tp.classList.add('is-grown');
-      startTitleMusic();
+      revealTitle();
       tp.setAttribute('data-state', 'home');
-      const t = tp.querySelector<HTMLElement>('.tp-press .txt');
-      if (t) t.textContent = t.dataset.type ?? '';
-      pressEl?.classList.add('is-line', 'done');
     } else if (params.get('phase')) {
       // 调试：?phase=1/2/3/4 直接定格到某一帧，只给截图用
       const jump = Number(params.get('phase'));
@@ -845,13 +700,8 @@ const year = new Date().getFullYear();
         if (faultEl) startFault(faultEl, FAULT_TEXT);
       } else if (jump === 4) {
         setPhase(4);
-        tp.classList.add('is-grown');
-        startTitleMusic();
-        const txt = tp.querySelector<HTMLElement>('.tp-press .txt');
-        const smear = tp.querySelector<HTMLElement>('.tp-press .smear');
-        if (txt) txt.textContent = txt.dataset.type ?? '';
-        if (smear) smear.textContent = txt?.dataset.type ?? '';
-        pressEl?.classList.add('is-line', 'done');
+        revealTitle();
+        fillPress();
       } else {
         setPhase(1);
         startWobble();
@@ -860,31 +710,21 @@ const year = new Date().getFullYear();
       root.classList.add('is-booting');
       setPhase(1);
 
-      if (reduce) {
-        fillAll();
-        setPhase(4);
-        tp.classList.add('is-grown');
-        startTitleMusic();
-        const txt = tp.querySelector<HTMLElement>('.tp-press .txt');
-        if (txt) txt.textContent = txt.dataset.type ?? '';
-        pressEl?.classList.add('is-line', 'done');
-      } else {
-        startWobble();
-        void runSequence();
-      }
+      void runSequence();
 
       window.addEventListener('keydown', advance, { capture: true });
       window.addEventListener('pointerdown', advance, { capture: true });
 
       // 什么都不做也别把人困住
       window.setTimeout(() => {
-        if (!done && phase < 4) {
+        if (!titleReady) {
           aborted = true;
+          stopDots();
           tp.classList.remove('is-blackout', 'is-flash');
           fillAll();
           setPhase(4);
-          tp.classList.add('is-grown');
-          startTitleMusic();
+          revealTitle();
+          fillPress();
         }
       }, 20_000);
     }
