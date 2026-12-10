@@ -40,6 +40,16 @@ export const gameDemoItems: GameDemoItem[] = [
     poster: '/video/game-demo/popup-book.jpg',
     ready: true,
   },
+  {
+    id: '02',
+    date: '2026年12月',
+    label: '棋盘 Boss',
+    note: '待补：怎么做的',
+    dur: '0:52',
+    src: '/video/game-demo/boss-chess.mp4',
+    poster: '/video/game-demo/boss-chess.jpg',
+    ready: true,
+  },
 ];
 
 /** 已经到位的条目数（作品页那句「已导入 N 个」用它） */
