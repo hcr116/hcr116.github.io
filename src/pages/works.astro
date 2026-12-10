@@ -4,6 +4,7 @@ import Base from '../layouts/Base.astro';
 import { SITE } from '../consts';
 import { counts } from '../data/counts';
 import { vfxItems } from '../data/vfx';
+import { gameDemoItems } from '../data/game-demo';
 import { t, tf } from '../data/copy';
 import '../styles/works-ps.css';
 import '../styles/crt.css';
@@ -21,8 +22,8 @@ const items = [
     en: t('works.tile.game-demo.en', '游戏 DEMO'),
     tone: '#b3492f',
     note: t('works.tile.game-demo.note', '用 UE5 做的切片和玩法原型'),
-    state: '整理中',
-    /* 还没内容，但点它就地展开一个空网格 */
+    state: '已有内容',
+    /* 点它就地展开一个网格（内容见 src/data/game-demo.ts） */
     href: '#game-demo',
   },
   {
@@ -107,12 +108,24 @@ const vfxCards = vfxItems.map((v) => ({
   src: v.src,
 }));
 
+/* 游戏 DEMO：和特效同一种卡（缩略视频 + 点开全屏），只是标签和路径不同 */
+const gameDemoCards = gameDemoItems.map((v) => ({
+  id: v.id,
+  kind: 'video' as const,
+  title: v.label,
+  sub: v.date,
+  tag: `DEMO ${v.id}`,
+  dur: v.dur,
+  poster: v.poster,
+  src: v.src,
+}));
+
 const archiveChannels = {
   vfx: { id: 'vfx', title: t('works.tile.vfx.name', '特效作品'), items: vfxCards },
   'game-demo': {
     id: 'game-demo',
     title: t('works.tile.game-demo.name', '游戏 DEMO'),
-    items: [] as typeof vfxCards,
+    items: gameDemoCards,
   },
   ai: { id: 'ai', title: t('works.tile.ai.name', 'AI 功能'), items: aiItems },
   bass: { id: 'bass', title: t('works.tile.bass.name', '贝斯弹奏'), items: [] as typeof vfxCards },
