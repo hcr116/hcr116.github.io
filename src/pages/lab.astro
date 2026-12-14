@@ -1,0 +1,49 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/lab.css';
+const controls = [
+  ['power','攻击冲击力',1,8,4,''],
+  ['poise','怪物韧性',1,8,3,''],
+  ['freeze','顿帧',0,15,6,' F'],
+  ['shake','震屏强度',0,6,2,''],
+];
+---
+<Base title="战斗实验室 · 黄晨睿" bodyClass="mode-fun" mainClass="lab" hideNav>
+  <header class="lab-heading">
+    <div><small>COMBAT LAB　 /　 01</small><h1>韧性与打断</h1></div>
+    <a href="/articles/combat/?tab=monster&section=3">阅读《怪物韧性》 ↗</a>
+  </header>
+  <div class="bench">
+    <section class="sim">
+      <div class="viewport">
+        <canvas aria-label="白色菱形向橙色目标突进，目标是否后退取决于冲击力和韧性。" width="900" height="470"></canvas>
+        <div class="sim-state"><span id="stage">准备就绪</span><span id="frames">000 F　/　60 FPS</span></div>
+        <div class="sim-foot"><span>◇　玩家</span><span>◆　怪物</span></div>
+      </div>
+      <div class="timeline">
+        <div class="ticker" aria-hidden="true"><i></i><span></span></div>
+        <div class="marks"><span>命中 018 F</span><span id="hold-range"></span><span id="end-frame"></span></div>
+      </div>
+      <div class="readout" aria-live="polite"><b id="outcome">等待输入</b><p id="detail">冲击力大于韧性时，怪物进入硬直。试试把两者调到相同数值。</p></div>
+    </section>
+    <section class="tuner" aria-label="参数设置">
+      <div class="tools"><strong>参数设置</strong><button id="reset">恢复默认</button></div>
+      <div class="presets">
+        <button data-preset="2,5,2,1">轻击</button>
+        <button data-preset="4,4,4,2">临界</button>
+        <button data-preset="7,3,10,5">重击</button>
+      </div>
+      {controls.map(([id,name,min,max,value,unit])=>(
+        <label for={String(id)}>{name}<output for={String(id)}>{value}{unit}</output>
+          <input type="range" id={String(id)} min={min} max={max} value={value} data-unit={unit}/>
+        </label>
+      ))}
+      <button class="strike">执行攻击 <kbd>SPACE</kbd></button>
+      <button class="slow" aria-pressed="false">慢放　× 0.25</button>
+    </section>
+  </div>
+  <div class="lab-tip"><span>判定在第 18 帧。顿帧和震屏只影响表现，试着保持两者不变，单独调整韧性。</span><a href="/">ESC　返回</a></div>
+</Base>
+<script>
+  import '../scripts/lab';
+</script>

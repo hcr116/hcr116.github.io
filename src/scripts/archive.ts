@@ -1,3 +1,5 @@
+import { travel } from './xfer';
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /**
  * 就地展开的存档层（XMB 式）—— 数据驱动版
  * ------------------------------------------------------------------
@@ -109,8 +111,25 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
   const SWITCH_OUT_MS = 130;
   const SWITCH_IN_MS = 190;
 
-    let closeTimer = 0;
-  let switchBusy = false;
+  let closeTimer = 0, swapTimer = 0, settleTimer = 0;
+  let pending = '';
+  const parent = new URL(location.href);
+  parent.searchParams.delete(urlParam);
+  parent.searchParams.delete('card');
+  parent.hash = '';
+  const parentPath = baseUrl + parent.search;
+  const slots = new Map<string, number>();
+  const hero = root?.querySelector<HTMLElement>('.ws-hero, .ar-head');
+  const back = document.querySelector<HTMLAnchorElement>('.mode-toggle');
+  const tileFor = (id:string) => [...(root?.querySelectorAll<HTMLElement>('[data-tile]') ?? [])]
+    .find(t => t.getAttribute('href') === '#' + id);
+  const channelUrl = (id:string, pos:number) => {
+    const url = new URL(parentPath, location.origin);
+    url.searchParams.set(urlParam,id);
+    if (pos > 0) url.searchParams.set('card', String(pos+1));
+    return url.pathname + url.search;
+  };
+
 
   const param = `?${urlParam}=1`;
   /** URL 里有没有这个参数（?ch=1 和 ?ch=vfx 都算有） */
@@ -203,9 +222,10 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
       card.style.gridRow = String(Math.floor((i % pageSize) / 2) + 1);
       card.style.gridColumn = String(((i % pageSize) % 2) + 1);
       card.addEventListener('mouseenter', () => {
-        if (isOpen && i !== index) goTo(i);
+        if (isOpen && !playerOpen && !pending && i !== index) goTo(i);
       });
       card.addEventListener('click', () => {
+        if (!isOpen || pending || playerOpen) return;
         if (i !== index) {
           goTo(i);
           return;
@@ -215,7 +235,12 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
           if (src) openPlayer(src);
         } else {
           const href = channel.items[i]?.href;
-          if (href) location.href = href;
+          if (href && !pending) {
+            card.classList.add('is-confirmed');
+            const link = new URL(href,location.href);
+            if (parent.searchParams.get('from') === 'combat') link.searchParams.set('from','combat');
+            travel(link.href);
+          }
         }
       });
       grid.append(card);
@@ -308,6 +333,8 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
     const next = Math.max(0, Math.min(cards.length - 1, i));
     if (next === index && isOpen) return;
     index = next;
+    slots.set(channelId, index);
+    if (isOpen && !pending) history.replaceState(history.state, '', channelUrl(channelId, index));
 
     for (const [k, card] of cards.entries()) card.classList.toggle('is-on', k === next);
 
@@ -331,15 +358,35 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
   let playerOpen = false;
   let playerHideTimer = 0;
 
+  let zoom: Animation | undefined;
+  function zoomVideo(opening:boolean) {
+    if (!player || reduced()) return;
+    const card = cards[index];
+    if (!card) return;
+    const v = player.video;
+    zoom?.cancel();
+    const a = card.getBoundingClientRect(), b = v.getBoundingClientRect();
+    if (!b.width || !b.height) return;
+    const dx = a.x + a.width/2 - b.x - b.width/2;
+    const dy = a.y + a.height/2 - b.y - b.height/2;
+    const ratio = Math.min(a.width/b.width, a.height/b.height);
+    zoom = v.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+ratio+')'}, {transform:'none'}],
+      {duration:opening?350:250,direction:opening?'normal':'reverse',easing:opening?'cubic-bezier(.17,.78,.22,1)':'ease-in'});
+  }
   const openPlayer = (src: string): void => {
     if (!player) return;
     window.clearTimeout(playerHideTimer);
     playerOpen = true;
+    cards[index].classList.add('is-screening');
     document.documentElement.classList.add('is-vfx-playing');
     player.box.hidden = false;
     void player.box.offsetWidth;
     player.box.classList.add('is-on');
+    const preview = cards[index].querySelector('video');
+    preview?.pause();
+    player.video.poster = preview?.poster || '';
     player.video.src = src;
+    zoomVideo(true);
     void player.video.play().catch(() => {
       /* 点开就算手势 */
     });
@@ -349,14 +396,17 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
     if (!player || !playerOpen) return;
     playerOpen = false;
     document.documentElement.classList.remove('is-vfx-playing');
+    zoomVideo(false);
     player.box.classList.remove('is-on');
     player.video.pause();
     playerHideTimer = window.setTimeout(() => {
       if (playerOpen || !player) return;
+      for (const card of cards) card.classList.remove('is-screening');
       player.box.hidden = true;
       player.video.removeAttribute('src');
       player.video.load();
-    }, 240);
+      if (isOpen) syncVideo();
+    }, 255);
   };
 
   player?.box.addEventListener('click', (event) => {
@@ -365,111 +415,120 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
 
   /* ---------------- 开 / 关 ---------------- */
 
-  const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+  function cancelSwitch() {
+    clearTimeout(swapTimer);
+    clearTimeout(settleTimer);
+    pending = '';
+    root?.classList.remove('is-vfx-switch-out','is-vfx-switch-in','is-rail-hidden');
+  }
 
-  /**
-   * v3 入场：只有**一个动作** —— 频道条先溶解（盖住它自己的重排），
-   * 内容层作为一整张纸被推上来。卡片不再各自淡入。
-   */
-  const enterSheet = (): void => {
-    if (!useMotion2 ) return;
-    root?.classList.add('is-rail-hidden');
-    window.setTimeout(() => {
-      root?.classList.remove('is-rail-hidden');
-    }, 90);
-  };
+  function traceTile(start: DOMRect | undefined) {
+    const dest = grid?.getBoundingClientRect();
+    if (!start?.width || !dest?.width || reduced()) return;
+    const frame = document.createElement('div');
+    frame.className = 'channel-trace';
+    document.body.append(frame);
+    const dims = (box:DOMRect) => ({left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
+    const flight = frame.animate([{...dims(start),opacity:.85},{...dims(dest),opacity:0}],
+      {duration:350,easing:'cubic-bezier(.22,.76,.2,1)',fill:'both'});
+    flight.onfinish = () => frame.remove();
+  }
 
   const open = (id: string, animate = true): void => {
     const channel = channels[id];
-    if (!channel) return;
-
+    if (!channel || playerOpen || (animate && isOpen && (pending || channelId) === id)) return;
     const wasOpen = isOpen;
-    const switching = useMotion2 && wasOpen && channelId !== id;
-
-    if (!animate) root?.classList.add('is-vfx-instant');
-    else root?.classList.remove('is-vfx-instant');
-
-    channelId = id;
-    if (!isOpen) {
+    const start = tileFor(id)?.getBoundingClientRect();
+    const moving = animate && useMotion2 && !reduced();
+    clearTimeout(closeTimer);
+    cancelSwitch();
+    root?.classList.remove('is-vfx-closing');
+    root?.classList.toggle('is-vfx-instant', !moving);
+    if (!wasOpen) {
       isOpen = true;
+      if (hero) hero.inert = true;
+      const actionRow = root?.querySelector<HTMLElement>('.ar-actions');
+      if (actionRow) actionRow.inert = true;
       root?.classList.add('is-vfx');
       if (legend) legend.hidden = false;
+      if (crumbs) crumbBackup = crumbs.host.innerHTML;
+    }
+    const pos = animate ? slots.get(id) ?? 0 : Math.max(0,parseInt(new URL(location.href).searchParams.get('card') || '1',10)-1 || 0);
+    const commit = () => {
+      pending = '';
+      channelId = id;
+      const url = channelUrl(id,pos);
+      if (!wasOpen && animate) history.pushState({archive:true},'',url);
+      else history.replaceState(history.state,'',url);
       if (crumbs) {
-        crumbBackup = crumbs.host.innerHTML;
+        crumbs.host.innerHTML = crumbBackup;
         crumbs.host.insertAdjacentHTML('beforeend', crumbs.html(channel));
       }
-      /* URL 里带上频道 id，刷新 / 分享能回到同一个频道 */
-      const url = baseUrl + '?' + urlParam + '=' + id;
-      if (animate) history.pushState({ [urlParam]: id }, '', url);
-      else history.replaceState({ [urlParam]: id }, '', url);
-    }
-
-    /* 换频道时面包屑也得跟着换（进存档时写过一次） */
-    if (isOpen && crumbs && crumbBackup) {
-      crumbs.host.innerHTML = crumbBackup;
-      crumbs.host.insertAdjacentHTML('beforeend', crumbs.html(channel));
-    }
-
-    const commit = (): void => {
+      for (const old of cards) old.querySelector('video')?.pause();
       renderChannel(channel);
       index = -1;
-      goTo(0);
+      goTo(pos);
       onToggle?.(true, channel);
+      grid?.closest('[data-vfx]')?.setAttribute('aria-label', channel.title || id);
     };
-
-    /* v3 换频道：整排向左推走 → 换内容 → 从右侧推回 */
-    if (switching && !switchBusy) {
-      switchBusy = true;
+    if (moving && wasOpen && id !== channelId) {
+      const order = [...(root?.querySelectorAll('[data-tile]') ?? [])].map(tile => tile.getAttribute('href')?.slice(1));
+      const dir = order.indexOf(id) > order.indexOf(channelId) ? 1 : -1;
+      root?.style.setProperty('--switch-x', (dir*34)+'px');
+      pending = id;
       root?.classList.add('is-vfx-switch-out');
-      window.setTimeout(() => {
+      swapTimer = window.setTimeout(() => {
         root?.classList.remove('is-vfx-switch-out');
         commit();
         root?.classList.add('is-vfx-switch-in');
-        window.setTimeout(() => {
-          root?.classList.remove('is-vfx-switch-in');
-          switchBusy = false;
-        }, SWITCH_IN_MS);
+        settleTimer = window.setTimeout(cancelSwitch, SWITCH_IN_MS);
       }, SWITCH_OUT_MS);
       return;
     }
-
     commit();
-
-    /* v3 打开：内容层整张推上来（不再是逐张卡） */
-    if (!wasOpen) enterSheet();
-  };
-
-  const finishClose = (): void => {
-    if (legend) legend.hidden = true;
-    if (crumbs && crumbBackup) crumbs.host.innerHTML = crumbBackup;
-    for (const card of cards) card.querySelector('video')?.pause();
-    closePlayer();
-
-    if (hasParam()) {
-      history.pushState({ [urlParam]: 0 }, '', baseUrl);
+    if (!wasOpen && moving) {
+      traceTile(start);
+      root?.classList.add('is-rail-hidden');
+      settleTimer = window.setTimeout(cancelSwitch,90);
     }
+    if (!animate) { moveFocus(false); requestAnimationFrame(()=>root?.classList.remove('is-vfx-instant')); }
   };
 
   const close = (): void => {
     if (!isOpen) return;
+    if (playerOpen) { closePlayer(); return; }
     isOpen = false;
-
-    /* v3：内容层原路退回，快收 */
-    if (useMotion2) {
-      root?.classList.add('is-vfx-closing');
-      window.clearTimeout(closeTimer);
-      closeTimer = window.setTimeout(
-        () => {
-          root?.classList.remove('is-vfx', 'is-vfx-closing');
-          finishClose();
-        },
-        CLOSE_MS,
-      );
-    } else {
-      root?.classList.remove('is-vfx');
-      finishClose();
+    cancelSwitch();
+    root?.classList.remove('is-vfx-instant');
+    if (hasParam()) {
+      if (history.state?.archive) history.back();
+      else history.replaceState(null,'',parentPath);
     }
+    const finish = () => {
+      root?.classList.remove('is-vfx','is-vfx-closing');
+      if (hero) hero.inert = false;
+      const actionRow = root?.querySelector<HTMLElement>('.ar-actions');
+      if (actionRow) actionRow.inert = false;
+      if (legend) legend.hidden = true;
+      if (crumbs) crumbs.host.innerHTML = crumbBackup;
+      for (const card of cards) card.querySelector('video')?.pause();
+      tileFor(channelId)?.focus({preventScroll:true});
+    };
+    if (useMotion2 && !reduced()) {
+      root?.classList.add('is-vfx-closing');
+      closeTimer = window.setTimeout(finish,CLOSE_MS);
+    } else finish();
   };
+
+  back?.addEventListener('click', event => {
+    if (!root?.classList.contains('is-vfx') || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  });
+  window.addEventListener('pageshow', () => {
+    for (const card of cards) card.classList.remove('is-confirmed');
+  });
 
   /* ---------------- 事件 ---------------- */
 
@@ -506,8 +565,10 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
   });
 
   window.addEventListener('keydown', (event) => {
-    if (!isOpen) return;
+    if (!isOpen || document.fullscreenElement) return;
+    if (pending && ['Enter','ArrowRight','ArrowLeft'].includes(event.key)) {event.preventDefault();return;}
     if (event.key === 'Escape') {
+      if (event.repeat) return;
       event.preventDefault();
       if (playerOpen) {
         closePlayer();
@@ -517,6 +578,11 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
     }
     /* 播放层开着时，方向键交给视频自己（快进 / 快退），别切卡片 */
     if (playerOpen) return;
+    if (event.key === 'Enter' && !(event.target as Element)?.closest('.site-header,button')) {
+      event.preventDefault();
+      if (!event.repeat) cards[index]?.click();
+      return;
+    }
 
     if (event.key === 'ArrowRight') {
       event.preventDefault();
@@ -529,6 +595,7 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
   });
 
   window.addEventListener('popstate', () => {
+    if (playerOpen) closePlayer();
     if (hasParam()) {
       const wanted = new URLSearchParams(location.search).get('ch') ?? channelId;
       if (channels[wanted]) open(wanted, false);

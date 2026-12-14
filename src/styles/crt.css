@@ -411,3 +411,9 @@
     opacity 0.3s ease,
     transform 0.3s ease;
 }
+@media(prefers-reduced-motion:no-preference){
+  .is-power-on .crt-art {animation:retune .16s steps(1) both}
+  .crt-tile.is-power-on .crt-noise{animation:signalLock .16s steps(1) both}
+  @keyframes retune{0%{clip-path:inset(49% 0);filter:brightness(2)}28%{clip-path:inset(9% 0);transform:translateX(-3px)}51%{clip-path:inset(0);transform:translateX(2px)}100%{transform:none}}
+  @keyframes signalLock{0%{opacity:.92;background-position:30% 80%}40%{opacity:.65;background-position:80% 20%}70%{opacity:.3;background-position:0 90%}100%{opacity:.18}}
+}

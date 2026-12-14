@@ -1,17 +1,18 @@
 ---
 import { getCollection } from 'astro:content';
+import Preview from '../components/Preview.astro';
 import Base from '../layouts/Base.astro';
 import { SITE } from '../consts';
 import { counts } from '../data/counts';
 import { vfxItems } from '../data/vfx';
 import { gameDemoItems } from '../data/game-demo';
-import { t, tf } from '../data/copy';
+import { t } from '../data/copy';
 import '../styles/works-ps.css';
 import '../styles/crt.css';
 
 /* 五个方向。
  * href 有值 = 点方块/打开就真的进那个分区；没有就只有锚点（还没内容）。
- * note 里那句「已导入 N 个」的 N 是数出来的，见 src/data/counts.ts。 */
+ */
 const n = counts();
 
 const items = [
@@ -33,7 +34,7 @@ const items = [
     tone: '#a8762c',
     note: t('works.tile.combat.note', '战斗系统拆解、数值、手感相关的笔记'),
     state: '已有内容',
-    /* 战策经验跳文章页：和「AI 功能」一样走站内转场，不就地展开 */
+    /* 点卡片演出数据销毁，用下方的「打开」进入战斗研究。 */
     href: '/articles/?from=combat',
   },
   {
@@ -67,19 +68,7 @@ const items = [
   },
 ];
 
-/* 导入状态：有内容的写「已导入 N 个」；还是空的写「待导入」并渲染成红字。
- * 两套文本都生成 —— data-note 是纯文本（无障碍 / 降级用），
- * data-note-html 带 <em>，给 hero 那块上色用。 */
-const list = items.map((it) => {
-  const count = n[it.id] ?? 0;
-  const done = tf('ui.imported', { n: count }, '已导入 {n} 个');
-  const pending = t('ui.more.pending', '待导入');
-  const suffix = count > 0 ? `，${done}。` : `，${pending}。`;
-  const suffixHtml = count > 0 ? `，${done}。` : `，<em class="ws-pending">${pending}</em>。`;
-  return { ...it, note: it.note + suffix, noteHtml: it.note + suffixHtml };
-});
-
-const ready = list.filter((i) => i.state === '已有内容').length;
+const list = items;
 
 /* 存档层的数据：每个"就地展开"的频道一份。
    卡片不再写死在模板里，由 archive.ts 按这份数据渲染。 */
@@ -128,7 +117,7 @@ const archiveChannels = {
     items: gameDemoCards,
   },
   ai: { id: 'ai', title: t('works.tile.ai.name', 'AI 功能'), items: aiItems },
-  bass: { id: 'bass', title: t('works.tile.bass.name', '贝斯弹奏'), items: [] as typeof vfxCards },
+  bass: { id: 'bass', title: t('works.tile.bass.name', '贝斯弹奏'), items: [] as typeof vfxCards, emptyText: '暂时没有公开的演奏录音。' },
 };
 
 const archiveData = JSON.stringify(archiveChannels);
@@ -142,6 +131,7 @@ const archiveData = JSON.stringify(archiveChannels);
   hideNav
 >
   <div class="ws-bg"></div>
+  <Preview />
   <div class="ws-glow" data-glow></div>
 
   <div class="ws-shell">
@@ -165,7 +155,7 @@ const archiveData = JSON.stringify(archiveChannels);
               data-cn={it.cn}
               data-en={it.en}
               data-note={it.note}
-              data-note-html={it.noteHtml}
+              data-preview={it.id}
               data-count={n[it.id] ?? 0}
               data-ready={it.state === '已有内容' ? '1' : '0'}
               style={`--tone:${it.tone}`}
@@ -189,17 +179,12 @@ const archiveData = JSON.stringify(archiveChannels);
     <div class="ws-hero" data-hero>
       <h1 data-hero-title>{list[0].cn}</h1>
       <div class="en" data-hero-en>{list[0].en}</div>
-      <p data-hero-note set:html={list[0].noteHtml}></p>
+      <p data-hero-note>{list[0].note}</p>
       <div class="ws-actions">
         <a class="ws-play" href={list[0].href ?? `#${list[0].id}`} data-hero-go>▶ {t('ui.open', '打开')}</a>
-        <button class="ws-more" type="button" aria-label={t('ui.more', '更多')}>•••</button>
+        <a class="lab-link" href="/lab/?from=works">战斗实验室 ↗</a>
       </div>
     </div>
-
-    <aside class="ws-card">
-      <div class="k">{t('works.stat.title', '整理进度')}</div>
-      <div class="row"><b data-stat>{ready} / {list.length}</b><span>{t('works.stat.unit', '已整理方向')}</span></div>
-    </aside>
 
     {/* ============================================================
         同页展开：特效作品存档（XMB 结构）
@@ -247,7 +232,10 @@ const archiveData = JSON.stringify(archiveChannels);
 </Base>
 
 <script>
-  import { attachCrt, powerOn, powerOff } from '../scripts/crt-tv';
+  import { travel } from '../scripts/xfer';
+  import { initPreview } from '../scripts/preview';
+  const preview = initPreview('game-demo');
+  import { attachCrt, powerOn, powerOff, channelDecoder } from '../scripts/crt-tv';
   import { initArchive } from '../scripts/archive';
   import { dissolveTile, removeAndShift } from '../scripts/dissolve';
   import { worldlineSwap } from '../scripts/worldline';
@@ -266,7 +254,7 @@ const archiveData = JSON.stringify(archiveChannels);
   const clock = document.querySelector('[data-clock]');
 
   let current = 0;
-  let swapTimer = 0;
+  const decode = channelDecoder(titleEl);
 
   /** 窄屏：轨道自己可以横向滚动（scroll-snap），不再用 transform 推 */
   const narrow = window.matchMedia('(max-width: 900px)');
@@ -289,19 +277,6 @@ const archiveData = JSON.stringify(archiveChannels);
     return target;
   };
 
-  const swap = (apply) => {
-    if (!hero) {
-      apply();
-      return;
-    }
-    hero.classList.add('is-swap');
-    clearTimeout(swapTimer);
-    swapTimer = window.setTimeout(() => {
-      apply();
-      hero.classList.remove('is-swap');
-    }, 130);
-  };
-
   const select = (index, { animate = true, slideRow = false } = {}) => {
     if (!tiles.length) return;
     const next = (index + tiles.length) % tiles.length;
@@ -321,7 +296,8 @@ const archiveData = JSON.stringify(archiveChannels);
       if (!was && now) powerOn(t); // 拿到选中：开机
     });
 
-    const shift = slide(tile, slideRow);
+    slide(tile, slideRow);
+    preview(tile.dataset.preview);
 
     // 冷光跟着选中方块的中心走
     if (glow && shell) {
@@ -332,15 +308,16 @@ const archiveData = JSON.stringify(archiveChannels);
     }
 
     const applyHero = () => {
-      if (titleEl) titleEl.textContent = tile.dataset.cn ?? '';
+      decode(tile.dataset.cn ?? '', !changed || !animate || shell?.classList.contains('is-vfx'));
       if (enEl) enEl.textContent = tile.dataset.en ?? '';
-      // note 有两套：data-note 是纯文本，data-note-html 带「待导入」的红字标记
-      if (noteEl) noteEl.innerHTML = tile.dataset.noteHtml ?? tile.dataset.note ?? '';
+      if (noteEl) noteEl.textContent = tile.dataset.note ?? '';
+      if (goEl) goEl.hidden = false;
+      hero?.classList.remove('is-empty');
+      rail?.classList.remove('no-selection');
       if (goEl) goEl.setAttribute('href', tile.getAttribute('href') ?? '#');
     };
 
-    if (changed) swap(applyHero);
-    else applyHero();
+    applyHero();
   };
 
   /* ============================================================
@@ -364,13 +341,6 @@ const archiveData = JSON.stringify(archiveChannels);
     }
   };
 
-  const updateStat = (): void => {
-    const statEl = document.querySelector<HTMLElement>('[data-stat]');
-    if (!statEl) return;
-    const ready = tiles.filter((t) => t.dataset.ready === '1').length;
-    statEl.textContent = `${ready} / ${tiles.length}`;
-  };
-
   const destroyCombat = async (): Promise<void> => {
     if (!combatTile || destroying) return;
     destroying = true;
@@ -388,6 +358,7 @@ const archiveData = JSON.stringify(archiveChannels);
     await dissolveTile(combatTile, { count: Number(combatTile.dataset.count) || 0 });
 
     /* 下方：权限不足（打字机） */
+    titleEl?.removeAttribute('aria-label');
     if (titleEl) await typeInto(titleEl, t('works.combat.denied', '权限不足'));
     if (enEl) enEl.textContent = t('works.combat.restricted', 'RESTRICTED');
     if (noteEl) noteEl.textContent = '';
@@ -415,13 +386,13 @@ const archiveData = JSON.stringify(archiveChannels);
     current = -1;
     const gone = tiles.indexOf(combatTile);
     if (gone >= 0) tiles.splice(gone, 1);
-    updateStat();
+    preview('');
 
     /* 没有选中项了：把轨道和 hero 一起收干净 */
     document.querySelector('.ws-rail')?.classList.add('no-selection');
     document.querySelector('.ws-hero')?.classList.add('is-empty');
     if (goEl) goEl.hidden = true;
-    document.querySelector<HTMLElement>('.ws-more')?.setAttribute('hidden', '');
+
 
     /* 剩下的重新编号（CH 03 → CH 02 …），像它从来没存在过 */
     for (const [k, tile] of tiles.entries()) {
@@ -454,16 +425,10 @@ const archiveData = JSON.stringify(archiveChannels);
       if (at >= 0) select(at);
     });
     tile.addEventListener('click', (event) => {
-      // 存档态：点另一个方向 = 换频道。先退出存档，再按它自己的规则走
       if (shell?.classList.contains('is-vfx')) {
-        const nextHref = tile.getAttribute('href') ?? '';
-        setVfx(false);
-        if (nextHref.startsWith('#')) {
-          event.preventDefault();
-          const at = indexOfTile();
-          if (at >= 0) select(at);
-        }
-        return;
+        // The archive listener below switches channels in-place.
+        if (tile !== combatTile) return;
+        archive.close();
       }
       // 战策经验：不跳转，走"数据销毁"（见 destroyCombat）
       if (tile === combatTile) {
@@ -486,6 +451,7 @@ const archiveData = JSON.stringify(archiveChannels);
   attachCrt();
 
   window.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented) return;
     if (event.key === 'ArrowRight') {
       if (shell?.classList.contains('is-vfx')) return; // 存档态的 ←→ 归卡片管
       event.preventDefault();
@@ -497,6 +463,8 @@ const archiveData = JSON.stringify(archiveChannels);
       select(current - 1, { slideRow: true });
     }
     if (event.key === 'Enter' && !shell?.classList.contains('is-vfx')) {
+      if (event.target.closest?.('.site-header,.ws-actions')) return;
+      event.preventDefault();
       tiles[current]?.click();
     }
   });
@@ -507,6 +475,13 @@ const archiveData = JSON.stringify(archiveChannels);
     if (tiles[current]) select(current, { animate: false, slideRow: false });
   });
 
+  goEl?.setAttribute('data-no-xfer', '');
+  goEl?.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (tiles[current] === combatTile) travel('/articles/?from=combat');
+    else tiles[current]?.click();
+  });
   const tick = () => {
     if (!clock) return;
     const now = new Date();
@@ -576,6 +551,7 @@ const archiveData = JSON.stringify(archiveChannels);
     if (channelOf(tile)) tile.setAttribute('data-no-xfer', '');
 
     tile.addEventListener('click', (event) => {
+      if (tile === combatTile) return;
       const id = channelOf(tile);
       if (id) {
         event.preventDefault();

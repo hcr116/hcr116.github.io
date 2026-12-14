@@ -25,7 +25,7 @@ const jobs: { range: string; company: string; role: string; note: string }[] = [
 ---
 
 <Base
-  title={`简介 · ${SITE.name}`}
+  title={`个人档案 · ${SITE.name}`}
   description={`${SITE.cnName}的个人简介`}
   bodyClass="mode-fun"
   mainClass="pf-main"
@@ -49,11 +49,9 @@ const jobs: { range: string; company: string; role: string; note: string }[] = [
     </div>
   </section>
 
-  <section class="pf-sec">
-    <h2 class="pf-sec-k">{ct('brief.sec.work', '工作经历')}</h2>
-
-    {
-      jobs.length > 0 ? (
+  {jobs.length > 0 && (
+    <section class="pf-sec">
+      <h2 class="pf-sec-k">{ct('brief.sec.work', '工作经历')}</h2>
         <div class="pf-rows">
           {jobs.map((j) => (
             <article class="pf-row">
@@ -68,19 +66,14 @@ const jobs: { range: string; company: string; role: string; note: string }[] = [
             </article>
           ))}
         </div>
-      ) : (
-        <p class="pf-empty">
-          <span class="dot" aria-hidden="true" />
-          {ct('brief.work.empty', '还没有内容 —— 简历导入后按「年份区间 · 公司 · 职位 · 一句话」自动排进来。')}
-        </p>
-      )
-    }
-  </section>
+    </section>
+  )}
 
   <div class="pf-foot-links">
     <a class="primary" href="/articles/">{ct('brief.cta', '看拆解 →')}</a>
     <a href="https://space.bilibili.com/4592990" target="_blank" rel="noopener">Bilibili</a>
     <a href="https://github.com/hcr116" target="_blank" rel="noopener">GitHub</a>
-    <span>{ct('brief.pdf', '简历 PDF · 待补')}</span>
+    <a href="/lab/">战斗实验室</a>
+    <a href="/about/">联系我</a>
   </div>
 </Base>

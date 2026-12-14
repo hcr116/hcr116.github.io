@@ -14,23 +14,26 @@
 import { sfx } from './sfx';
 
 const POWER_OFF_MS = 200; // 关机动画 110ms，留点余量再摘类
+const resets = new WeakMap<HTMLElement, number>();
 const SOUND_GAP = 110;
 
 /** 开机：亮起来 + 白闪 + 撑开（140ms） */
 export function powerOn(tile: HTMLElement): void {
+  clearTimeout(resets.get(tile));
   tile.classList.remove('is-power-off');
   tile.classList.add('is-live');
   tile.classList.remove('is-power-on');
   void tile.offsetWidth; // 强制重排，让动画能重放
   tile.classList.add('is-power-on');
-  window.setTimeout(() => tile.classList.remove('is-power-on'), 200);
+  resets.set(tile, window.setTimeout(() => tile.classList.remove('is-power-on'), 200));
 }
 
 /** 关机：CRT 收成一条亮线（110ms） */
 export function powerOff(tile: HTMLElement): void {
+  clearTimeout(resets.get(tile));
   tile.classList.remove('is-live', 'is-power-on');
   tile.classList.add('is-power-off');
-  window.setTimeout(() => tile.classList.remove('is-power-off'), POWER_OFF_MS);
+  resets.set(tile, window.setTimeout(() => tile.classList.remove('is-power-off'), POWER_OFF_MS));
 }
 
 export function attachCrt(selector = '.crt-tile'): void {
@@ -69,4 +72,26 @@ export function attachCrt(selector = '.crt-tile'): void {
       powerOff(tile);
     });
   }
+}
+
+// Hold off while a pointer crosses several channels. Only resolve the last title.
+export function channelDecoder(node: HTMLElement | null) {
+  let timer = 0;
+  const symbols = Array.from('▦×⌁▒ゲル∴Δア≡⊹04');
+  return (label:string, instant = false) => {
+    clearTimeout(timer);
+    if (!node) return;
+    node.setAttribute('aria-label',label);
+    node.textContent = label;
+    if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const chars = Array.from(label);
+    const pass = (step:number) => {
+      if (step===4 || node.closest('.is-vfx')) {node.textContent=label;return;}
+      node.textContent = chars.map((c,i) => i < step*chars.length/4 || c===' ' ? c :
+        c.charCodeAt(0)<128 ? '0X7+=/'[Math.floor(Math.random()*6)] :
+        symbols[Math.floor(Math.random()*symbols.length)]).join('');
+      timer = window.setTimeout(() => pass(step+1),34);
+    };
+    timer = window.setTimeout(() => pass(0),52);
+  };
 }

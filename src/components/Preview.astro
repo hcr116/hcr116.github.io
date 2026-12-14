@@ -1,0 +1,51 @@
+---
+import '../styles/preview.css';
+const notes = {
+  monster: ['怪物行为', '警戒', '入战', '对峙', '出招', '硬直', '脱战'],
+  combat: ['打击反馈', '前摇', '命中', '顿帧', '震屏', '受击', '恢复'],
+  character: ['角色循环', '定位', '普攻', '积蓄', '技能', '消耗', '循环'],
+  other: ['设计迭代', '目标', '原型', '验证', '反馈', '复盘', '迭代'],
+};
+---
+<div class="preview" aria-hidden="true">
+  <video muted loop playsinline preload="none"></video>
+  <div class="diagram">
+    <svg viewBox="0 0 560 360" fill="none" stroke="currentColor">
+      <g opacity=".38" class="orbit">
+        <circle cx="280" cy="180" r="163" stroke-dasharray="1 6" stroke-width="6"/>
+        <circle cx="280" cy="180" r="151" stroke-dasharray="46 4 2 4"/>
+        <circle cx="280" cy="180" r="82" stroke-dasharray="2 5"/>
+        <path d="M280 12v336M112 180h336"/>
+      </g>
+      <circle cx="280" cy="180" r="62" fill="#121823"/>
+      <circle cx="280" cy="180" r="57" opacity=".52"/>
+      {Object.entries(notes).map(([key, labels])=>(
+        <g data-graphic={key}>
+          <text x="280" y="185">{labels[0]}</text>
+          {labels.slice(1).map((label,i)=>{
+            const y = 68 + i%3*112, x = i<3 ? 87 : 473, dir=i<3?1:-1;
+            return <g>
+              <path d={'M'+(x+dir*48)+' '+y+'h'+(dir*28)+'L'+(280-dir*68)+' '+(180+(i%3-1)*36)} opacity=".68" />
+              <rect x={x-48} y={y-19} width="96" height="38" fill="#101723"/>
+              <text x={x} y={y+5}>{label}</text>
+              <rect x={x-dir*51} y={y-3} width="6" height="6" fill="currentColor"/>
+            </g>
+          })}
+        </g>
+      ))}
+    </svg>
+  </div>
+  <div data-graphic="ai" class="site-sample">
+    <small>THIS SITE　 /　 01</small><strong>作品档案站</strong>
+    <p>从页面布局、加载演出到作品归档</p>
+    <div>Astro　·　TypeScript　·　Canvas</div>
+  </div>
+  <svg data-graphic="bass" class="wave" viewBox="0 0 560 320" fill="none" stroke="currentColor">
+    {[0,1,2,3].map(i=><path d={'M0 '+(115+i*30)+'H560'} opacity=".4" />)}
+    {Array.from({length:94},(_,i)=>{
+      const h = 6 + 112*Math.pow(Math.sin(Math.PI*i/94),2)*(.6+.36*Math.sin(i*.27)+.18*Math.cos(i*2.1));
+      return <path d={'M'+(i*6)+' '+(160-h)+'v'+h*2} stroke-width="2.6" style={'animation-delay:-'+(i%13)*.15+'s'} />
+    })}
+  </svg>
+  <div class="scope"><i></i><span></span></div>
+</div>

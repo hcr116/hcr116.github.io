@@ -292,3 +292,29 @@ html.xf-run.xf-soft .xfer {
   }
 }
 
+
+/* Inside the archive, move the content while keeping the header stationary. */
+html.xf-leaving.xf-slide body,html.xf-run.xf-slide body{animation:none}
+html.xf-leaving.xf-slide .xfer{animation:xfFadeIn 135ms ease-in forwards}
+html.xf-run.xf-slide .xfer{animation:xfFadeOut 205ms ease-out forwards}
+html.xf-run.xf-slide main{animation:readIn 265ms cubic-bezier(.18,.76,.2,1) both}
+html.xf-leaving.xf-back .xfer{animation:xfFadeIn 95ms ease-in both}
+html.xf-leaving.xf-back main{animation:readIn 95ms ease-in reverse both}
+html.xf-run.xf-back .xfer{animation:xfFadeOut 165ms ease-out both}
+html.xf-run.xf-back main{animation:archiveReturn 185ms ease-out both}
+html.xf-leaving.xf-lab .xfer{animation:xfRise 175ms ease-in forwards}
+html.xf-leaving.xf-lab .xfer-band{animation:xfBandUp 175ms ease-in both}
+html.xf-run.xf-lab .xfer{animation:xfRevealDown 325ms ease-in-out both}
+html.xf-run.xf-lab .xfer-edge{animation:xfEdgeDown 325ms ease-in-out both}
+@keyframes readIn{from{transform:translateX(4vw);opacity:.4}to{transform:none;opacity:1}}
+@keyframes archiveReturn{from{transform:translateX(-1.8vw);opacity:.5}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  html:is(.xf-slide,.xf-back,.xf-lab) :is(main,.xfer,.xfer-band,.xfer-edge){animation-duration:1ms!important}
+}
+
+@media(prefers-reduced-motion:no-preference){
+  html:is(.xf-slide,.xf-lab).xf-run .xfer-slices i{animation:sync-pulse .19s steps(3) both;height:2px}
+  html:is(.xf-slide,.xf-lab).xf-run .xfer-slices i:nth-child(2){animation-delay:32ms}
+  html:is(.xf-slide,.xf-lab).xf-run .xfer-slices i:nth-child(3){animation-delay:64ms}
+  @keyframes sync-pulse{0%,100%{opacity:0}38%{opacity:.75;transform:translateX(-32%)}68%{opacity:.28;transform:translateX(34%)}}
+}

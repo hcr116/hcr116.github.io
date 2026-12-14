@@ -143,22 +143,70 @@ const tabs = [
     const activeTab = () =>
       tabs.find((t) => t.getAttribute('aria-selected') === 'true')?.dataset.tab ?? tabs[0].dataset.tab;
 
+    const entered = new URLSearchParams(location.search);
+    const via = entered.get('from') || '';
+    const orig = /^(monster|character|method)-(\d+)$/.exec(entered.get('origin')||'');
+    const activeEntry = new URLSearchParams(entered);
+    if (orig) {entered.set('tab',orig[1]);entered.set('section',orig[2]);}
+    const folder = entered.get('tab') === 'method' ? 'other' : entered.get('tab');
+    const origin = new URL('/articles/',location.origin);
+    if (['monster','character','other'].includes(folder)) {
+      origin.searchParams.set('ch',folder);
+      const pos = Number(entered.get('section'));
+      if (pos > 1) origin.searchParams.set('card', String(pos));
+    }
+    if (via === 'combat') origin.searchParams.set('from','combat');
+    const fromLab = ['lab','lab-works','lab-articles'].includes(via);
+    const returnTo = fromLab ? '/lab/' + (via==='lab' ? '' : '?from='+via.slice(4)) : origin.pathname+origin.search;
+    const exit = document.querySelector('.mode-toggle');
+    if (exit) exit.href = returnTo;
+    for (const a of shell.querySelectorAll('a[href="/articles/"]')) a.href = origin.pathname+origin.search;
+    const savedY = (key) => {try {return Number(sessionStorage.getItem(key)) || 0;}catch {return 0;}};
+    let key = activeEntry.has('origin') ? 'reading:tab:'+activeEntry.get('tab') : 'reading:'+location.search;
+    function remember() {
+      try {sessionStorage.setItem(key, String(scrollY));}catch {}
+    }
+    window.addEventListener('pagehide',remember);
+    const railNav = shell.querySelector('[role=tablist]');
+    const marker = document.createElement('i');
+    marker.className='reader-line';
+    marker.setAttribute('aria-hidden','true');
+    railNav.append(marker);
+    function mark() {
+      const t = tabs.find(t => t.dataset.tab===activeTab());
+      const a=t.getBoundingClientRect(),b=railNav.getBoundingClientRect();
+      marker.style.width=a.width+'px';
+      marker.style.transform='translate('+(a.left-b.left+railNav.scrollLeft)+'px,'+(a.bottom-b.top-2+railNav.scrollTop)+'px)';
+    }
+    new ResizeObserver(mark).observe(railNav);
+
     /* ---------------- 页签 ---------------- */
 
     const activateTab = (id, { syncHash = true, scroll = true } = {}) => {
+      if (activeTab() === id) return;
+      remember();
+      const dir = tabs.findIndex(t=>t.dataset.tab===id) > tabs.findIndex(t=>t.dataset.tab===activeTab()) ? 1 : -1;
       for (const tab of tabs) {
         const on = tab.dataset.tab === id;
         tab.setAttribute('aria-selected', on ? 'true' : 'false');
         tab.tabIndex = on ? 0 : -1;
       }
       for (const panel of panels) panel.hidden = panel.dataset.panel !== id;
-      if (syncHash) history.replaceState(null, '', `#${id}`);
-      buildOutline();
-      if (scroll) {
-        const head = shell.querySelector('.article-head');
-        const top = head.getBoundingClientRect().top + window.scrollY - 84;
-        window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      key=id===entered.get('tab') && !orig ? 'reading:?'+activeEntry.toString() : 'reading:tab:'+id;
+      if (syncHash) {
+        const params=new URLSearchParams({tab:id});
+        if (via) params.set('from',via);
+        if (entered.get('tab')) params.set('origin',entered.get('tab')+'-'+(entered.get('section')||1));
+        history.replaceState(null,'','?'+params);
       }
+      if (search) search.value='';
+      buildOutline();
+      mark();
+      const panel = panelOf(id);
+      if (!matchMedia('(prefers-reduced-motion:reduce)').matches)
+        panel.animate([{opacity:.12,transform:'translateX('+(dir*21)+'px)'},{opacity:1,transform:'none'}],{duration:235,easing:'ease-out'});
+      window.scrollTo({top:savedY(key),behavior:'instant'});
+      spy();
     };
 
     const tabIdFromHash = () => {
@@ -221,7 +269,7 @@ const tabs = [
     /* ---------------- 交互 ---------------- */
 
     const scrollToHeading = (id) => {
-      const el = document.getElementById(id);
+      const el = panelOf(activeTab())?.querySelector('#'+CSS.escape(id));
       if (!el) return;
       const top = el.getBoundingClientRect().top + window.scrollY - 84;
       window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
@@ -335,7 +383,7 @@ const tabs = [
       if (chaptersEl) chaptersEl.textContent = String(chapters.length).padStart(2, '0');
 
       if (chapterEl) {
-        const idx = chapters.findIndex((h) => h.id === currentId);
+        const idx = chapters.reduce((i,h,k)=> h.getBoundingClientRect().top <= 101 ? k : i,0);
         const pos = idx >= 0 ? idx + 1 : chapters.length ? 1 : 0;
         chapterEl.textContent = String(pos).padStart(2, '0');
       }
@@ -378,6 +426,14 @@ const tabs = [
     for (const panel of panels) panel.hidden = panel.dataset.panel !== startId;
 
     buildOutline();
+    const section = Number(new URLSearchParams(location.search).get('section'));
+    const target = panelOf(startId)?.querySelectorAll('h2')[section - 1];
+    mark();
+    if (savedY(key)) window.scrollTo({top:savedY(key),behavior:'instant'});
+    else if (target) {
+      target.style.scrollMarginTop = '84px';
+      target.scrollIntoView({behavior:'instant',block:'start'});
+    }
     spy();
 
     // 底栏写着「ESC 返回」就得真的返回：这里退回文章列表。
@@ -385,7 +441,7 @@ const tabs = [
     window.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
       if (document.activeElement === search) return;
-      window.location.href = '/articles/';
+      if (!event.repeat) exit?.click();
     });
   }
 </script>

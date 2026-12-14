@@ -15,12 +15,12 @@ const KEY = 'xf-kind';
 const OUT_MS: Record<Kind, number> = {
   connect: 300,
   scan: 310,
-  slide: 300,
+  slide: 135, back: 95, lab: 175,
   soft: 350,
 };
 const IN_MS = 520;
 
-export type Kind = 'connect' | 'scan' | 'slide' | 'soft';
+export type Kind = 'connect' | 'scan' | 'slide' | 'soft' | 'back' | 'lab';
 
 /** 根据「从哪到哪」决定用哪一档 */
 function kindOf(to: URL): Kind {
@@ -29,6 +29,11 @@ function kindOf(to: URL): Kind {
 
   if (toPath === '/' || toPath === '') return 'soft';        // 回首页 = 往上走，轻一点
   if (from === '/' || from === '') return 'connect';          // 首页出发 = 正式进入
+  if (toPath === '/lab/') return 'lab';
+  if (from === '/lab/' && ['/articles/','/works/'].includes(toPath)) return 'back';
+  if ((from.startsWith('/articles/combat/') && toPath === '/articles/') ||
+      (from.startsWith('/works/ai/') && toPath === '/works/')) return 'back';
+  if (from === '/works/' && toPath.startsWith('/works/ai/')) return 'slide';
   if (/^\/articles\/?$/.test(from) && /^\/articles\/[^/]+\/?$/.test(toPath)) return 'slide';
   return 'scan';
 }
@@ -50,16 +55,18 @@ function ensureVeil(): HTMLElement {
 }
 
 /** 出发：把黑幕推上来，然后跳转 */
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export function travel(href: string): void {
+  const url = new URL(href, location.href);
+  if (url.origin === location.origin) leave(url.href, kindOf(url));
+}
+
 function leave(href: string, kind: Kind): void {
   const root = document.documentElement;
+  if (root.classList.contains('xf-leaving')) return;
   ensureVeil();
-
-  if (kind !== 'slide') {
-    // 幻灯和扫描都用「黑幕上推」，只是速度快慢不同
-    root.classList.add('xf-leaving', `xf-${kind}`);
-  } else {
-    root.classList.add('xf-leaving', `xf-${kind}`);
-  }
+  root.classList.remove('xf-entering','xf-run','xf-connect','xf-slide','xf-back','xf-lab','xf-soft','xf-scan');
+  root.classList.add('xf-leaving', 'xf-' + kind);
 
   try {
     sessionStorage.setItem(KEY, kind);
@@ -69,7 +76,7 @@ function leave(href: string, kind: Kind): void {
 
   window.setTimeout(() => {
     window.location.href = href;
-  }, OUT_MS[kind]);
+  }, reduced() && location.pathname !== "/" ? 0 : OUT_MS[kind]);
 }
 
 /** 给全站站内链接挂上转场 */
@@ -86,6 +93,7 @@ export function bindXfer(): void {
       // 阿比斯那一下自己处理（信号不清晰 → 信号中断 → 这一项消失），
       // 不走下潜转场。这里是 document 捕获阶段，跑在页面自己的 click 之前，
       // 不在这儿放行的话，点了照样会被送去 /abyss/。
+      if (link.matches('.mode-toggle') && document.querySelector('main.is-vfx')) return;
       if (link.hasAttribute('data-abyss')) return;
       // 未公开条目自己处理（乱码 → 权限不足 → 消失），不要跳转
       if (link.closest('[data-locked]')) return;
@@ -177,18 +185,24 @@ export function xferIn(): void {
   const veil = ensureVeil();
   void veil.offsetWidth;
 
+  let started = false;
   const lift = (): void => {
+    if (started) return;
+    started = true;
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
+        if (!root.classList.contains('xf-entering') || root.classList.contains('xf-leaving')) return;
         root.classList.add('xf-run');
+        document.dispatchEvent(new Event('reveal'));
 
         window.setTimeout(() => {
+          if (root.classList.contains('xf-leaving')) return;
           root.classList.remove(
             'xf-entering',
             'xf-run',
             'xf-connect',
             'xf-scan',
-            'xf-slide',
+            'xf-slide', 'xf-back', 'xf-lab',
             'xf-soft',
           );
           veil.style.transform = '';
@@ -200,7 +214,7 @@ export function xferIn(): void {
   /* 等新页画完再揭幕：静态站每次都是真实跳转，
      如果固定 520ms 就揭开，字体/图片还没到，会"白一下再跳出来"。
      兜底 900ms —— 再慢也不能让人对着黑屏干等。 */
-  if (document.readyState === 'complete') {
+  if (['back','lab','slide'].includes(kind) || document.readyState === 'complete') {
     lift();
     return;
   }
@@ -226,7 +240,7 @@ export function bindXferLifecycle(): void {
       'xf-run',
       'xf-connect',
       'xf-scan',
-      'xf-slide',
+      'xf-slide', 'xf-back', 'xf-lab',
       'xf-soft',
     );
   };

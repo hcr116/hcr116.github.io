@@ -36,7 +36,7 @@ const year = new Date().getFullYear();
 const isFunRoute = path === '/';
 // 「沉浸页」：从有趣主页点进来、自己撑满一屏的页面。
 // 左上角从「简易」换成「返回」（点回主页），右上角的站内导航整体收起来。
-const IMMERSIVE = ['/brief/', '/works/', '/articles/', '/abyss/'];
+const IMMERSIVE = ['/brief/', '/works/', '/articles/', '/abyss/', '/lab/', '/about/'];
 const here = path.endsWith('/') ? path : `${path}/`;
 // 前缀匹配，所以 /articles/ 下的子页也自动算沉浸页
 const isImmersive = IMMERSIVE.some((p) => here === p || here.startsWith(p));
@@ -71,14 +71,15 @@ const isActive = (href: string) => path.startsWith(href);
 const canonical = Astro.site ? new URL(path, Astro.site).href : undefined;
 
 /* ------------------------------------------------------------------
- * 面包屑：返回按钮右边那串 「首页 / 作品 / AI 功能 / 背诵卡片」
+ * 面包屑：返回按钮右边那串 「首页 / 作品 / AI 功能 / 作品档案站」
  * 路径自动拆，中文名从下面这张表拿；动态末段（比如项目 slug）用 Base 的 crumbLast 传。
  * ------------------------------------------------------------------ */
 const CRUMB_LABELS: Record<string, string> = {
-  brief: '简介',
-  works: '作品',
-  articles: '文章',
-  about: '联系',
+  lab: '战斗实验室',
+  brief: '个人档案',
+  works: '作品档案',
+  articles: '战斗研究',
+  about: '通讯',
   abyss: '阿比斯',
   ai: 'AI 功能',
   combat: '战斗拆解',
@@ -145,7 +146,7 @@ const crumbs = crumbParts.map((seg, i) => {
               'xf-run',
               'xf-connect',
               'xf-scan',
-              'xf-slide',
+              'xf-slide', 'xf-back', 'xf-lab',
               'xf-soft',
             );
             sessionStorage.removeItem('xf-kind');
@@ -195,6 +196,25 @@ const crumbs = crumbParts.map((seg, i) => {
       bindXfer();
       bindXferLifecycle();
       bindPrefetch();
+      const mode = document.querySelector<HTMLAnchorElement>('.mode-toggle');
+      const route = location.pathname;
+      const source = new URLSearchParams(location.search).get('from');
+      if (mode && route === '/lab/') {
+        if (source === 'works' || source === 'articles') mode.href = '/' + source + '/';
+        const exit = document.querySelector<HTMLAnchorElement>('.lab-tip a');
+        if (exit) exit.href = mode.href;
+        const read = document.querySelector<HTMLAnchorElement>('.lab-heading a');
+        if (read) read.href += '&from=lab' + (source === 'works' || source === 'articles' ? '-' + source : '');
+      }
+      if (mode && route.startsWith('/works/ai/') && route !== '/works/ai/') mode.href='/works/?ch=ai';
+      if (mode && route === '/articles/' && source === 'combat') mode.href='/works/';
+      if (route.startsWith('/works/ai/') || ['/brief/','/works/','/articles/','/lab/'].includes(location.pathname)) {
+        window.addEventListener('keydown', event => {
+          if (event.key !== 'Escape' || event.repeat || event.defaultPrevented ||
+              document.querySelector('main.is-vfx,dialog[open]') || document.fullscreenElement) return;
+          document.querySelector<HTMLAnchorElement>('.mode-toggle')?.click();
+        });
+      }
       attachSfx();
     </script>
 

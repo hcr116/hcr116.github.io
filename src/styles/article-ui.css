@@ -285,3 +285,6 @@
 .article-tab[aria-current] span {
   color: rgba(5, 6, 12, 0.6) !important;
 }
+
+.article-tabs-nav .reader-line{position:absolute;left:0;top:0;height:2px;pointer-events:none;background:#e4f0fc;box-shadow:0 0 7px #b7deff70;transition:transform .22s cubic-bezier(.2,.8,.2,1),width .2s}
+@media(prefers-reduced-motion:reduce){.article-tabs-nav .reader-line{transition:none}}

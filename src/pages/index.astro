@@ -126,6 +126,7 @@ const year = new Date().getFullYear();
   import { t as ct } from '../data/copy';
 
   const abyss = document.querySelector<HTMLElement>('[data-abyss]');
+  const reduce = false;
   const LOST_KEY = 'hcr:abyss:lost';
   const markLost = () => {
     document.documentElement.classList.add('abyss-lost');

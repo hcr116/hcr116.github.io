@@ -112,12 +112,14 @@ export function initRail(options: RailOptions = {}): RailHandle {
   /* 事件委托：方块是动态的时候也不用重新绑 */
   if (container) {
     container.addEventListener('mouseover', (event) => {
+      if (container.closest('.is-vfx')) return;
       const el = (event.target as Element | null)?.closest<HTMLElement>(tileSel);
       if (!el || !tiles.includes(el)) return;
       const i = tiles.indexOf(el);
       if (i >= 0) select(i);
     });
     container.addEventListener('focusin', (event) => {
+      if (container.closest('.is-vfx')) return;
       const el = (event.target as Element | null)?.closest<HTMLElement>(tileSel);
       if (!el || !tiles.includes(el)) return;
       const i = tiles.indexOf(el);
@@ -127,6 +129,8 @@ export function initRail(options: RailOptions = {}): RailHandle {
 
   if (keys !== false) {
     window.addEventListener('keydown', (event) => {
+      if (event.defaultPrevented || container?.closest('.is-vfx')) return;
+      if (event.key === 'Enter' && (event.target as Element)?.closest('.site-header,.ar-actions')) return;
       if (event.key === 'ArrowRight') {
         event.preventDefault();
         select(current + 1);
@@ -136,6 +140,7 @@ export function initRail(options: RailOptions = {}): RailHandle {
         select(current - 1);
       }
       if (keys.enter !== false && event.key === 'Enter') {
+        event.preventDefault();
         if (onEnter) onEnter();
         else tiles[current]?.click();
       }

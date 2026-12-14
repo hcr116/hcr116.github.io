@@ -234,3 +234,5 @@
   letter-spacing: 0.18em;
   color: var(--fun-faint);
 }
+.pf-prose p {font-size:15px;max-width:46em;color:#c8cdd6}
+.pf-foot-links a {font-size:13px}
