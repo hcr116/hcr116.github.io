@@ -9,7 +9,9 @@ const rows=[...terminal.querySelectorAll('li')];
 const source=rows.map(li=>li.lastChild!.textContent!);
 const pct=find('aside strong'),strip=find('.strip');
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const fast = reduced || new URLSearchParams(location.search).get('start')==='title';
+const params = new URLSearchParams(location.search);
+const resume = params.get('start') === 'menu';
+const fast = reduced || resume || params.get('start') === 'title';
 const draw=makeTide(find<HTMLCanvasElement>('canvas'));
 const clamp=(x:number)=>Math.max(0,Math.min(x,1));
 const ease=(x:number)=>clamp(x)**2*(3-2*clamp(x));
@@ -70,6 +72,10 @@ function frame(now:number) {
     }else if(mode==='boot'){
       terminal.hidden=true;code.textContent='';word.removeAttribute('style');word.style.opacity='1';sub.style.opacity='1';
       button.hidden=false;button.style.filter='';footer.hidden=false;mode='title';
+      if(resume){
+        selected=Math.max(0,links.findIndex(link=>link.pathname==='/'+params.get('focus')+'/'));
+        start();
+      }
     }
     if(!reduced || !waiting) {
       draw(reduced?0:t,ease((t-9)/7),x,y,burst,focusIndex,reduced);

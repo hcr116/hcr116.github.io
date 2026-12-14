@@ -1,5 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
+import ChannelArt from '../components/ChannelArt.astro';
 import Preview from '../components/Preview.astro';
 import Base from '../layouts/Base.astro';
 import { SITE } from '../consts';
@@ -81,8 +82,8 @@ const aiItems = (await getCollection('ai', ({ data }) => !data.draft && !data.lo
     id: it.id,
     kind: 'link' as const,
     title: it.data.title,
-    sub: [it.data.en, it.data.year].filter(Boolean).join(' · '),
-    tag: String(i + 1).padStart(2, '0'),
+    sub: it.data.summary || it.data.en,
+    tag: [String(i + 1).padStart(2, '0'), it.data.year].filter(Boolean).join(' / '),
     href: `/works/ai/${it.id}/`,
   }));
 
@@ -120,6 +121,7 @@ const archiveChannels = {
   bass: { id: 'bass', title: t('works.tile.bass.name', '贝斯弹奏'), items: [] as typeof vfxCards, emptyText: '暂时没有公开的演奏录音。' },
 };
 
+import '../styles/channels.css';
 const archiveData = JSON.stringify(archiveChannels);
 ---
 
@@ -150,6 +152,7 @@ const archiveData = JSON.stringify(archiveChannels);
               class:list={['ws-tile', 'crt-tile', i === 0 && 'is-on']}
               href={it.href ?? `#${it.id}`}
               data-tile
+              aria-label={it.cn}
               data-sfx-off
               data-tone={it.tone}
               data-cn={it.cn}
@@ -160,11 +163,12 @@ const archiveData = JSON.stringify(archiveChannels);
               data-ready={it.state === '已有内容' ? '1' : '0'}
               style={`--tone:${it.tone}`}
             >
-              <span class="crt-art" aria-hidden="true" />
+              <ChannelArt channel={it.id} poster={it.id === 'game-demo' ? gameDemoItems[0]?.poster : it.id === 'vfx' ? vfxItems[0]?.poster : undefined} />
               <span class="crt-noise" aria-hidden="true" />
               <span class="crt-scan" aria-hidden="true" />
               <span class="crt-roll" aria-hidden="true" />
               <span class="crt-flash" aria-hidden="true" />
+              <span class="channel-name" aria-hidden="true">{it.cn}</span>
               <span class="ws-num crt-osd">{String(i + 1).padStart(2, '0')}</span>
               <span class="ws-tag-name">{it.cn}</span>
               <span class="ws-inline">{it.cn}</span>
@@ -253,6 +257,10 @@ const archiveData = JSON.stringify(archiveChannels);
   const goEl = document.querySelector('[data-hero-go]');
   const clock = document.querySelector('[data-clock]');
 
+  const channels = JSON.parse(
+    document.querySelector<HTMLScriptElement>('[data-archive-channels]')?.textContent ?? '{}',
+  );
+
   let current = 0;
   const decode = channelDecoder(titleEl);
 
@@ -292,6 +300,8 @@ const archiveData = JSON.stringify(archiveChannels);
       const was = t.classList.contains('is-on');
       const now = i === current;
       t.classList.toggle('is-on', now);
+      if (now) t.setAttribute('aria-current', 'true');
+      else t.removeAttribute('aria-current');
       if (was && !now) powerOff(t); // 失去选中：CRT 收成一条线
       if (!was && now) powerOn(t); // 拿到选中：开机
     });
@@ -311,7 +321,14 @@ const archiveData = JSON.stringify(archiveChannels);
       decode(tile.dataset.cn ?? '', !changed || !animate || shell?.classList.contains('is-vfx'));
       if (enEl) enEl.textContent = tile.dataset.en ?? '';
       if (noteEl) noteEl.textContent = tile.dataset.note ?? '';
-      if (goEl) goEl.hidden = false;
+      if (goEl) {
+        goEl.hidden = false;
+        const key = tile.dataset.preview ?? '';
+        const entries = channels[key]?.items.length;
+        const label = key === 'combat' ? '阅读战斗研究' : key === 'bass' && !entries ? '查看进度' :
+          entries ? (key === 'ai' ? '查看工具' : '查看视频') + ' · ' + entries : t('ui.open', '打开');
+        goEl.textContent = '▶ ' + label;
+      }
       hero?.classList.remove('is-empty');
       rail?.classList.remove('no-selection');
       if (goEl) goEl.setAttribute('href', tile.getAttribute('href') ?? '#');
@@ -451,7 +468,7 @@ const archiveData = JSON.stringify(archiveChannels);
   attachCrt();
 
   window.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || (event.key === 'Enter' && event.repeat)) return;
     if (event.key === 'ArrowRight') {
       if (shell?.classList.contains('is-vfx')) return; // 存档态的 ←→ 归卡片管
       event.preventDefault();
@@ -496,10 +513,6 @@ const archiveData = JSON.stringify(archiveChannels);
      行为全部走 scripts/archive.ts，这一页只做接线：
      哪个方块开哪个频道、频道条怎么高亮、面包屑补什么字。
      ============================================================ */
-  const channels = JSON.parse(
-    document.querySelector<HTMLScriptElement>('[data-archive-channels]')?.textContent ?? '{}',
-  );
-
   /* href 是 #xxx 的方块 = 就地展开；真地址的（战策经验 / AI 功能）正常跳转 */
   const channelOf = (tile: HTMLElement): string | null => {
     const href = tile.getAttribute('href') ?? '';
@@ -508,6 +521,7 @@ const archiveData = JSON.stringify(archiveChannels);
     return channels[id] ? id : null;
   };
 
+  select(0, {animate:false});
   const archive = initArchive({
     root: shell as HTMLElement | null,
     grid: document.querySelector<HTMLElement>('[data-vfx-track]'),

@@ -50,3 +50,7 @@
   .ws-main .preview, .ar-main .preview {top:32%;height:21svh}
   .ws-main .preview .site-sample {font-size:11px;transform:scale(.75) rotate(-4deg)}
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .preview .orbit,.preview .wave path {animation:none}
+}

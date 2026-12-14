@@ -199,6 +199,22 @@ const crumbs = crumbParts.map((seg, i) => {
       const mode = document.querySelector<HTMLAnchorElement>('.mode-toggle');
       const route = location.pathname;
       const source = new URLSearchParams(location.search).get('from');
+      // Remember which title screen launched this visit, scoped to this browser tab.
+      try {
+        const ref = document.referrer && new URL(document.referrer);
+        const key = 'hcr:signal-entry';
+        if (route === '/' || (ref && (ref.origin !== location.origin || ref.pathname === '/')) ||
+            (!ref && (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming)?.type === 'navigate')) {
+          sessionStorage.removeItem(key);
+        } else if (ref && ref.origin === location.origin && ref.pathname === '/signal/') {
+          sessionStorage.setItem(key, route.split('/')[1]);
+        }
+        const entry = sessionStorage.getItem(key);
+        if (entry && route !== '/' && ['brief','works','articles','about'].includes(entry)) {
+          const back = '/signal/?start=menu&focus=' + entry;
+          for (const a of document.querySelectorAll<HTMLAnchorElement>('.site-header a[href="/"], .works-foot a[href="/"]')) a.href = back;
+        }
+      } catch { /* Private browsing can disable storage. Keep the original home links. */ }
       if (mode && route === '/lab/') {
         if (source === 'works' || source === 'articles') mode.href = '/' + source + '/';
         const exit = document.querySelector<HTMLAnchorElement>('.lab-tip a');

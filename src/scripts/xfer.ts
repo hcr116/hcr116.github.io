@@ -27,6 +27,7 @@ function kindOf(to: URL): Kind {
   const from = location.pathname.replace(/\/index\.html$/, '/');
   const toPath = to.pathname;
 
+  if (toPath === '/signal/') return 'soft';
   if (toPath === '/' || toPath === '') return 'soft';        // 回首页 = 往上走，轻一点
   if (from === '/' || from === '') return 'connect';          // 首页出发 = 正式进入
   if (toPath === '/lab/') return 'lab';
@@ -69,7 +70,7 @@ function leave(href: string, kind: Kind): void {
   root.classList.add('xf-leaving', 'xf-' + kind);
 
   try {
-    sessionStorage.setItem(KEY, kind);
+    if (new URL(href,location.href).pathname !== '/signal/') sessionStorage.setItem(KEY, kind);
   } catch {
     /* 隐私模式：退化成普通跳转 */
   }

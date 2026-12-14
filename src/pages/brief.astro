@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { gameDemoItems } from '../data/game-demo';
 import { SITE } from '../consts';
 import { t as ct } from '../data/copy';
 import '../styles/profile.css';
@@ -21,6 +22,7 @@ const clean = (s: string) =>
 const about = ['brief.intro.1', 'brief.intro.2', 'brief.intro.3'].flatMap((id) => clean(ct(id, '')));
 
 // 工作经历：等简历导进来再填。格式先定死，导入脚本照着这个顺序灌。
+const featured = gameDemoItems.find(item => item.ready && item.id === '02');
 const jobs: { range: string; company: string; role: string; note: string }[] = [];
 ---
 
@@ -36,18 +38,30 @@ const jobs: { range: string; company: string; role: string; note: string }[] = [
       <h1 class="pf-name">{SITE.cnName}</h1>
     </div>
     <p class="pf-meta">
-      {ct('brief.tagline.1', '动作游戏 · 战斗策划')}<br />
-      {ct('brief.tagline.2', '怪物 / Boss / 打击反馈')}<br />
-      {ct('brief.tagline.3', '在职 · 可聊')}
+      <span>{ct('brief.tagline.1', '动作游戏 · 战斗策划')}</span>
+      <span>{ct('brief.tagline.2', '怪物 / Boss / 打击反馈')}</span>
+      <span>{ct('brief.tagline.3', '在职 · 可聊')}</span>
     </p>
   </header>
 
+  <div class="pf-body">
   <section class="pf-sec">
     <h2 class="pf-sec-k">{ct('brief.sec.about', '自述')}</h2>
     <div class="pf-prose">
       {about.map((p) => <p>{p}</p>)}
     </div>
+    <nav class="pf-paths" aria-label="站内探索">
+      <a href="/works/">作品档案</a>
+      <a href="/articles/">{ct('brief.cta', '看战斗研究 →')}</a>
+      <a href="/lab/">战斗实验室</a>
+    </nav>
   </section>
+  {featured && <a class="pf-feature" href={`/works/?ch=game-demo&card=${gameDemoItems.indexOf(featured)+1}`}>
+    <img src={featured.poster} alt="" />
+    <span class="pf-reel">GAME DEMO　/　{featured.dur}</span>
+    <span class="pf-caption">{featured.label}<span>查看作品 ↗</span></span>
+  </a>}
+  </div>
 
   {jobs.length > 0 && (
     <section class="pf-sec">
@@ -70,10 +84,9 @@ const jobs: { range: string; company: string; role: string; note: string }[] = [
   )}
 
   <div class="pf-foot-links">
-    <a class="primary" href="/articles/">{ct('brief.cta', '看拆解 →')}</a>
+    <a href="/about/">联系我</a>
     <a href="https://space.bilibili.com/4592990" target="_blank" rel="noopener">Bilibili</a>
     <a href="https://github.com/hcr116" target="_blank" rel="noopener">GitHub</a>
-    <a href="/lab/">战斗实验室</a>
-    <a href="/about/">联系我</a>
+
   </div>
 </Base>

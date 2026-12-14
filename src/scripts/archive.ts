@@ -147,6 +147,11 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
   const buildCard = (item: ArchiveItem, i: number): HTMLElement => {
     const el = document.createElement('article');
     el.className = 'ws-vfx-card';
+    el.setAttribute('role', item.kind === 'video' ? 'button' : 'link');
+    el.setAttribute('aria-label', [item.title,item.dur,item.sub].filter(Boolean).join(' · '));
+    el.addEventListener('focus', () => {
+      if (isOpen && !pending && !playerOpen && index !== i) goTo(i);
+    });
     el.dataset.card = String(i);
     el.dataset.kind = item.kind;
     el.dataset.id = item.id;
@@ -206,6 +211,8 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
     cards = [];
 
     if (!channel.items.length) {
+      grid.dataset.visible = '0';
+      for (const btn of root?.querySelectorAll<HTMLButtonElement>('[data-zone]') ?? []) btn.disabled = true;
       const empty = document.createElement('div');
       empty.className = 'ws-vfx-empty';
       empty.textContent = channel.emptyText ?? emptyFallback;
@@ -226,10 +233,7 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
       });
       card.addEventListener('click', () => {
         if (!isOpen || pending || playerOpen) return;
-        if (i !== index) {
-          goTo(i);
-          return;
-        }
+        if (i !== index) goTo(i);
         if (channel.items[i]?.kind === 'video') {
           const src = channel.items[i]?.src;
           if (src) openPlayer(src);
@@ -254,15 +258,23 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
 
   const renderPage = (): void => {
     const page = Math.floor(index / pageSize);
+    const count = Math.min(pageSize, cards.length - page * pageSize);
+    if (grid) grid.dataset.visible = String(count);
     for (const [k, card] of cards.entries()) {
-      card.classList.toggle('is-offpage', Math.floor(k / pageSize) !== page);
+      const off = Math.floor(k / pageSize) !== page;
+      card.classList.toggle('is-offpage', off);
+      card.inert = off;
+      card.tabIndex = k === index ? 0 : -1;
+    }
+    for (const btn of root?.querySelectorAll<HTMLButtonElement>('[data-zone]') ?? []) {
+      btn.disabled = btn.dataset.zone === 'prev' ? page === 0 : page === pageCount()-1;
     }
     root?.classList.toggle('vfx-at-start', page === 0);
     root?.classList.toggle('vfx-at-end', page >= pageCount() - 1);
     if (pager) {
       pager.innerHTML =
         '<b>' + String(page + 1).padStart(2, '0') + '</b> / ' + String(pageCount()).padStart(2, '0');
-      pager.hidden = cards.length === 0;
+      pager.hidden = pageCount() < 2;
     }
   };
 
@@ -339,6 +351,7 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
     for (const [k, card] of cards.entries()) card.classList.toggle('is-on', k === next);
 
     renderPage();
+    if (grid?.contains(document.activeElement)) cards[index]?.focus({ preventScroll:true });
     syncVideo();
     paintBg();
     moveFocus();
@@ -469,6 +482,9 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
       index = -1;
       goTo(pos);
       onToggle?.(true, channel);
+      const tile = tileFor(id);
+      if (tile && innerWidth <= 900) tile.scrollIntoView({block:'nearest',inline:'nearest'});
+      if (animate) cards[index]?.focus({preventScroll:true});
       grid?.closest('[data-vfx]')?.setAttribute('aria-label', channel.title || id);
     };
     if (moving && wasOpen && id !== channelId) {
@@ -512,7 +528,9 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
       if (legend) legend.hidden = true;
       if (crumbs) crumbs.host.innerHTML = crumbBackup;
       for (const card of cards) card.querySelector('video')?.pause();
-      tileFor(channelId)?.focus({preventScroll:true});
+      const tile = tileFor(channelId);
+      tile?.focus({preventScroll:true});
+      if (tile && innerWidth <= 900) requestAnimationFrame(() => tile.scrollIntoView({block:'nearest',inline:'center'}));
     };
     if (useMotion2 && !reduced()) {
       root?.classList.add('is-vfx-closing');
@@ -533,7 +551,6 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
   /* ---------------- 事件 ---------------- */
 
   for (const zone of document.querySelectorAll<HTMLElement>('[data-zone]')) {
-    zone.addEventListener('mouseenter', () => goPage(zone.dataset.zone === 'next' ? 1 : -1));
     zone.addEventListener('click', (event) => {
       event.stopPropagation();
       goPage(zone.dataset.zone === 'next' ? 1 : -1);
@@ -565,8 +582,8 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
   });
 
   window.addEventListener('keydown', (event) => {
-    if (!isOpen || document.fullscreenElement) return;
-    if (pending && ['Enter','ArrowRight','ArrowLeft'].includes(event.key)) {event.preventDefault();return;}
+    if (event.defaultPrevented || !isOpen || document.fullscreenElement) return;
+    if (pending && ['Enter',' ','ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].includes(event.key)) {event.preventDefault();return;}
     if (event.key === 'Escape') {
       if (event.repeat) return;
       event.preventDefault();
@@ -578,7 +595,15 @@ export function initArchive(options: ArchiveOptions): ArchiveHandle {
     }
     /* 播放层开着时，方向键交给视频自己（快进 / 快退），别切卡片 */
     if (playerOpen) return;
-    if (event.key === 'Enter' && !(event.target as Element)?.closest('.site-header,button')) {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      const step = matchMedia('(max-width: 600px)').matches ? 1 : 2;
+      goTo(index + (event.key === 'ArrowDown' ? step : -step));
+      return;
+    }
+    if (event.key === 'Enter' && (event.target as Element)?.closest('[data-tile]')) return;
+    if ((event.key === 'Enter' || (event.key === ' ' && (event.target as Element)?.closest('[data-card]'))) &&
+        !(event.target as Element)?.closest('.site-header,button')) {
       event.preventDefault();
       if (!event.repeat) cards[index]?.click();
       return;

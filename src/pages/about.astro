@@ -302,7 +302,7 @@ const count = (i: number) => `${plan(i)} / ${plan(total - 1)}`;
       event.preventDefault();
       run();
     }
-    if (event.key === 'Escape') window.location.href = '/';
+    if (event.key === 'Escape' && !event.repeat) document.querySelector<HTMLAnchorElement>('.mode-toggle')?.click();
   });
 
   window.addEventListener('resize', () => {

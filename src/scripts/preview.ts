@@ -8,11 +8,13 @@ export function initPreview(initial: string) {
   const clips = new Map([['game-demo',gameDemoItems[1]],['vfx',vfxItems[0]]]);
   const label = root.querySelector('.scope span')!;
   video.muted = true;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const sync = () => {
     const visible = !main.classList.contains('is-vfx') && !document.hidden;
-    if (!visible || !video.hasAttribute('src')) video.pause();
+    if (motion.matches || !visible || !video.hasAttribute('src')) video.pause();
     else void video.play().catch(() => { /* Poster remains visible when autoplay is blocked. */ });
   };
+  motion.addEventListener('change', sync);
   new MutationObserver(sync).observe(main,{attributes:true,attributeFilter:['class']});
   document.addEventListener('visibilitychange',sync);
   const show = (key = '') => {
@@ -31,7 +33,7 @@ export function initPreview(initial: string) {
       video.load();
     }
     label.textContent = clip ? clip.label + '  /  ' + clip.dur : key.toUpperCase();
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) root.animate([{opacity:0, transform:'translateX(14px)'},{opacity:1, transform:'translateX(0)'}],{duration:450});
+    if (!motion.matches) root.animate([{opacity:0, transform:'translateX(14px)'},{opacity:1, transform:'translateX(0)'}],{duration:450});
     sync();
   };
   show(initial);

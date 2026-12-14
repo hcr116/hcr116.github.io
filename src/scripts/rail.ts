@@ -97,6 +97,8 @@ export function initRail(options: RailOptions = {}): RailHandle {
       const was = t.classList.contains('is-on');
       const now = k === current;
       t.classList.toggle('is-on', now);
+      if (now) t.setAttribute('aria-current','true');
+      else t.removeAttribute('aria-current');
       if (was && !now) powerOff(t);
       if (!was && now) powerOn(t);
     });
@@ -129,7 +131,7 @@ export function initRail(options: RailOptions = {}): RailHandle {
 
   if (keys !== false) {
     window.addEventListener('keydown', (event) => {
-      if (event.defaultPrevented || container?.closest('.is-vfx')) return;
+      if (event.defaultPrevented || (event.key === 'Enter' && event.repeat) || container?.closest('.is-vfx')) return;
       if (event.key === 'Enter' && (event.target as Element)?.closest('.site-header,.ar-actions')) return;
       if (event.key === 'ArrowRight') {
         event.preventDefault();

@@ -1,0 +1,144 @@
+/* Keep the tuning burst, then resolve to a still beneath the CRT glass. */
+.crt-tile .crt-art {opacity:.68;filter:saturate(.18) brightness(.86)}
+.crt-art img {display:block;width:100%;height:100%;object-fit:cover}
+.crt-art svg {position:absolute;width:66%;height:66%;inset:15% 17%;color:#dce7f5}
+.crt-art::after {background:linear-gradient(#070a11bc,transparent 32%,transparent 58%,#04070def)}
+.crt-tile.is-on .crt-art {filter:saturate(.68)}
+.crt-tile.is-on:not(.is-switching) .crt-noise {opacity:.115}
+.crt-tile.is-on .crt-scan {opacity:.46}
+.crt-tile.is-on .crt-roll {opacity:.6}
+.crt-tile .crt-osd {text-shadow:0 1px 4px black;color:#b4c0d0}
+.crt-tile .channel-name {display:none}
+:is(.ws-main,.ar-main):not(.is-vfx) .crt-tile {
+  border-radius:4px;border-color:#a7bdd740;
+}
+:is(.ws-main,.ar-main):not(.is-vfx) .crt-tile.is-on {
+  border-color:#edeada;box-shadow:0 0 22px #adc9ff1c;
+}
+:is(.ws-main,.ar-main) :is(.ws-inline,.ar-inline) {display:none}
+:is(.ws-main,.ar-main):not(.is-vfx) .crt-tile.is-on .channel-name {
+  position:absolute;display:block;bottom:0;left:0;right:0;
+  background:#e7e6dc;color:#151922;padding:5px 9px;font:13px/1.45 Zpix,monospace;letter-spacing:.11em;
+}
+.crt-tile:is(.is-dissolving,.is-collapsing) .channel-name {visibility:hidden}
+:is(.ws-main,.ar-main) :is(.ws-hero,.ar-head) p {
+  color:#cbd1db;font-size:14px;max-width:min(42vw,500px);text-wrap:pretty
+}
+:is(.ws-main,.ar-main) .en {color:#abb6c4}
+:is(.ws-main,.ar-main) :is(.ws-play,.ar-play) {
+  border-radius:1px;border:1px solid #cbd1d59c;min-height:42px;padding:0 16px;
+  letter-spacing:2px;white-space:nowrap;
+}
+:is(.ws-main,.ar-main) :is(.ws-play,.ar-play):is(:hover,:focus-visible) {
+  color:#11141b;background:#e6e5da
+}
+.ar-main .ar-shell {padding-bottom:clamp(22px,6vh,62px)}
+.ar-main .ar-rail {padding-top:26px}
+.ar-main .ar-track {max-width:100%}
+.ws-main .ws-hero {padding-bottom:clamp(22px,6vh,62px)}
+@media (min-width:901px) {
+  .ar-main .ar-tile {width:104px;height:104px}
+  .ar-main .ar-tile.is-on {width:176px;height:176px}
+}
+
+/* Keep channel names available while the archive is open. */
+:is(.ws-main,.ar-main).is-vfx :is(.ar-shell,.ws-shell) :is(.ar-rail,.ws-rail) {
+  position:absolute;inset:12px 0 auto;transform:none;padding:0;opacity:1;pointer-events:auto
+}
+:is(.ws-main,.ar-main).is-vfx [data-track] {
+  width:100%;overflow-x:auto;gap:5px;padding:0;scrollbar-width:none;transform:none!important
+}
+:is(.ws-main,.ar-main).is-vfx :is(.ws-rail,.ar-rail) [data-track] .crt-tile[data-tile][data-cn] {
+  width:auto!important;height:40px!important;padding:0 17px;border-radius:0;opacity:1;
+  background:transparent;color:#b3bdce;box-shadow:none;border:1px solid transparent;
+  display:flex;align-items:center;justify-content:center;white-space:nowrap
+}
+:is(.ws-main,.ar-main).is-vfx [data-track] .crt-tile > :not(.channel-name) {display:none!important}
+.is-vfx [data-track] .crt-tile .channel-name {
+  display:block;font:13px/1.5 Zpix,monospace;letter-spacing:.1em
+}
+:is(.ws-main,.ar-main).is-vfx :is(.ws-rail,.ar-rail) [data-track] .crt-tile[data-tile].is-on[aria-current] {
+  background:#e7e6dc;color:#151922
+}
+.is-vfx [data-track] .crt-tile:is(:hover,:focus-visible) {outline:1px solid #e7e6dcaa;outline-offset:-2px}
+:is(.ws-main,.ar-main).is-vfx :is(.ar-shell,.ws-shell) .ws-vfx {
+  top:84px;bottom:62px;left:0;right:0;background:transparent
+}
+.is-vfx .ws-vfx-wrap {max-height:none}
+.is-vfx .ws-vfx-track .ws-vfx-card.is-offpage {display:none}
+:is(.ws-main,.ar-main).is-vfx :is(.ar-shell,.ws-shell) .ws-bar {padding-inline:0;left:0;right:0}
+.is-vfx .ws-vfx-legend {color:#bcc7d8;font-size:12px;min-height:36px}
+.is-vfx.is-rail-hidden :is(.ar-shell,.ws-shell) :is(.ar-rail,.ws-rail) {visibility:hidden}
+.is-vfx .ws-vfx-card[data-kind="link"] {background-image:linear-gradient(135deg,#1a2231,transparent),repeating-linear-gradient(0deg,transparent 0 4px,#95b6d408 4px 5px)}
+.is-vfx .ws-vfx-track {position:relative;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+.is-vfx .ws-vfx-track[data-visible="2"] {
+  grid-template-rows:minmax(0,1fr);height:min(100%,29vw,320px)
+}
+.is-vfx .ws-vfx-track[data-visible="1"] {
+  grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+  width:min(100%,780px);height:min(100%,42vw,430px)
+}
+.is-vfx .ws-vfx-track[data-visible="1"]:has([data-kind="link"]) {height:min(100%,235px)}
+.is-vfx .ws-vfx-card:not(.is-on) {opacity:.78}
+.is-vfx .ws-vfx-card:focus-visible {outline:none}
+.is-vfx .ws-vfx-card :is(.dur,.tag,.cap span,.hint) {font-size:11px;color:#d3ddeb;text-shadow:0 1px 4px #000}
+.is-vfx .ws-vfx-card .cap b {max-width:100%}
+.is-vfx .ws-vfx-card[data-kind=link] .cap {align-items:flex-start;flex-direction:column;gap:8px;right:74px;bottom:18px;left:18px}
+.is-vfx .ws-vfx-card[data-kind=link] .cap span {font:14px/1.7 sans-serif;color:#cdd8e5;letter-spacing:.02em;white-space:normal}
+.is-vfx .ws-vfx-pager {font-size:11px;color:#b8c8d9;top:-25px}
+.is-vfx .ws-vfx-pager[hidden],.is-vfx .ws-vfx-zone:disabled {display:none}
+.is-vfx .ws-vfx-zone {width:26px;color:#e2e7f0;top:38%;bottom:38%;background:#10141bc7}
+.is-vfx .ws-vfx-zone.is-prev {left:-22px}
+.is-vfx .ws-vfx-zone.is-next {right:-22px}
+@media(max-width:900px){
+  .is-vfx .ws-vfx-card {max-width:none}
+  .is-vfx .ws-vfx-card .hint {display:none}
+  .is-vfx .ws-vfx-card[data-kind=link] .cap {right:14px}
+}
+@media(max-width:650px){
+  :is(.ws-main,.ar-main):not(.is-vfx) .crt-tile {width:84px;height:84px}
+  :is(.ws-main,.ar-main):not(.is-vfx) .crt-tile.is-on {width:114px;height:114px}
+  :is(.ws-main,.ar-main):not(.is-vfx) .crt-tile.is-on .channel-name {font-size:12px;letter-spacing:1px;padding:4px 6px}
+  :is(.ws-main,.ar-main) [data-track] {gap:8px}
+  :is(.ws-main,.ar-main) :is(.ar-top,.ws-top) {padding-top:8px}
+  :is(.ws-main,.ar-main):not(.is-vfx) :is(.ar-rail,.ws-rail) {padding-top:10px}
+  :is(.ws-main,.ar-main) :is(.ws-hero,.ar-head) p {max-width:100%;line-height:1.65}
+  :is(.ws-main,.ar-main) :is(.ws-actions,.ar-actions) {gap:6px;margin-top:12px}
+  :is(.ws-main,.ar-main) :is(.ws-play,.ar-play) {min-width:146px;letter-spacing:1px;padding:0 8px}
+  .ws-main .ws-hero,.ar-main .ar-shell {padding-bottom:24px}
+  .ws-main .ws-hero,.ar-main .ar-head {padding-top:12px}
+  :is(.ws-main,.ar-main) .preview {
+    top:169px;bottom:244px;height:auto;opacity:1;overflow:hidden;align-self:stretch
+  }
+  .preview .diagram svg {max-height:min(31svh,calc(100svh - 465px))}
+  .preview video {height:100%;max-height:40svh}
+  .preview .wave {max-height:100%}
+  .preview.has-diagram .diagram {display:grid;place-items:center}
+  .preview .site-sample {width:76%}
+  :is(.ws-main,.ar-main).is-vfx :is(.ws-rail,.ar-rail) [data-track] .crt-tile[data-tile][data-cn] {padding:0 9px}
+}
+@media(max-width:600px){
+  .is-vfx .ws-vfx-track[data-visible] {
+    grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:minmax(0,1fr);
+    gap:10px;height:100%
+  }
+  .is-vfx .ws-vfx-track[data-visible="2"] {height:min(100%,110vw)}
+  .is-vfx .ws-vfx-track[data-visible="1"] {height:min(100%,57vw)}
+  .is-vfx [data-card] {grid-row:auto!important;grid-column:1!important}
+  .is-vfx .ws-vfx-card .cap b {font-size:16px}
+  .is-vfx .ws-vfx-card[data-kind=link] .cap {inset:0 10px 0 42px;justify-content:center;gap:4px}
+  .is-vfx .ws-vfx-card[data-kind=link] .cap span {font-size:13px;line-height:1.5;flex:none}
+  .ar-main.is-vfx .ws-vfx-card[data-kind=link] .tag {top:50%;transform:translateY(-50%)}
+  .ws-main.is-vfx .ws-vfx-card[data-kind=link] .cap {inset:32px 14px 10px}
+  .is-vfx .ws-vfx-track[data-visible="0"] {grid-template-rows:1fr}
+  .is-vfx .ws-vfx-card .cap span {font-size:10px}
+  .is-vfx .ws-vfx-card[data-kind=video] .cap {bottom:6px}
+  .is-vfx .ws-vfx-card .tag,.is-vfx .ws-vfx-card .dur {top:6px}
+}
+@media(max-width:650px) and (max-height:600px) {
+  :is(.ws-main,.ar-main):not(.is-vfx) {min-height:536px}
+  .is-vfx:is(.ws-main,.ar-main) {min-height:548px}
+}
+@media(max-height:585px) and (min-width:651px) {
+  :is(.ws-main,.ar-main) {min-height:520px}
+}
