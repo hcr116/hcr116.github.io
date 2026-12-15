@@ -80,7 +80,7 @@ const JS_FILES = [
   'src/scripts/menu-glitch.ts',
   'src/scripts/title-scene.ts',
   'src/scripts/xfer.ts',
-  'src/pages/index.astro',
+  'src/pages/classic.astro',
 ];
 
 const JS_RULES = [

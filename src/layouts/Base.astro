@@ -32,8 +32,8 @@ const {
 const path = Astro.url.pathname;
 const year = new Date().getFullYear();
 
-// 首页是「有趣」界面（/）。/home/ 那个简易首页已经删了，主页只有一个落点。
-const isFunRoute = path === '/';
+// 旧版标题保留在 /classic/，潮汐使用独立的全屏布局。
+const isFunRoute = path === '/classic/' || path === '/classic';
 // 「沉浸页」：从有趣主页点进来、自己撑满一屏的页面。
 // 左上角从「简易」换成「返回」（点回主页），右上角的站内导航整体收起来。
 const IMMERSIVE = ['/brief/', '/works/', '/articles/', '/abyss/', '/lab/', '/about/'];
@@ -88,7 +88,7 @@ const CRUMB_LABELS: Record<string, string> = {
   dive: '下潜',
 };
 
-const crumbParts = here.split('/').filter(Boolean);
+const crumbParts = isFunRoute ? [] : here.split('/').filter(Boolean);
 const crumbs = crumbParts.map((seg, i) => {
   const last = i === crumbParts.length - 1;
   return {
@@ -199,22 +199,25 @@ const crumbs = crumbParts.map((seg, i) => {
       const mode = document.querySelector<HTMLAnchorElement>('.mode-toggle');
       const route = location.pathname;
       const source = new URLSearchParams(location.search).get('from');
-      // Remember which title screen launched this visit, scoped to this browser tab.
+      // 回到本次进站的标题和菜单项。直接访问内页时默认回到潮汐。
+      const section = route.split('/')[1];
+      const sections = ['brief','works','articles','about'];
+      let entry = sections.includes(section) ? section : 'works';
       try {
-        const ref = document.referrer && new URL(document.referrer);
         const key = 'hcr:signal-entry';
-        if (route === '/' || (ref && (ref.origin !== location.origin || ref.pathname === '/')) ||
-            (!ref && (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming)?.type === 'navigate')) {
-          sessionStorage.removeItem(key);
-        } else if (ref && ref.origin === location.origin && ref.pathname === '/signal/') {
-          sessionStorage.setItem(key, route.split('/')[1]);
-        }
-        const entry = sessionStorage.getItem(key);
-        if (entry && route !== '/' && ['brief','works','articles','about'].includes(entry)) {
-          const back = '/signal/?start=menu&focus=' + entry;
-          for (const a of document.querySelectorAll<HTMLAnchorElement>('.site-header a[href="/"], .works-foot a[href="/"]')) a.href = back;
-        }
-      } catch { /* Private browsing can disable storage. Keep the original home links. */ }
+        const ref = document.referrer ? new URL(document.referrer) : null;
+        const prev = ref?.origin === location.origin ? ref.pathname.replace(/\/index\.html$/, '/') : '';
+        const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
+        if (prev === '/classic/') sessionStorage.setItem(key, 'classic');
+        else if (prev === '/' || prev === '/signal/') sessionStorage.setItem(key, entry);
+        else if (!prev && navigation?.type === 'navigate') sessionStorage.removeItem(key);
+        const saved = sessionStorage.getItem(key);
+        if (saved && (saved === 'classic' || sections.includes(saved))) entry = saved;
+      } catch { /* 禁用存储时按当前栏目返回。 */ }
+      if (route !== '/classic/') {
+        const back = entry === 'classic' ? '/classic/?boot=0' : '/?start=menu&focus=' + entry;
+        for (const a of document.querySelectorAll<HTMLAnchorElement>('.site-header a[href="/"], .works-foot a[href="/"]')) a.href = back;
+      }
       if (mode && route === '/lab/') {
         if (source === 'works' || source === 'articles') mode.href = '/' + source + '/';
         const exit = document.querySelector<HTMLAnchorElement>('.lab-tip a');

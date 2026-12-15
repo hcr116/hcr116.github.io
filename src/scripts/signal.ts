@@ -10,7 +10,7 @@ const source=rows.map(li=>li.lastChild!.textContent!);
 const pct=find('aside strong'),strip=find('.strip');
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const params = new URLSearchParams(location.search);
-const resume = params.get('start') === 'menu';
+const resume = params.get('start') === 'menu' || (!params.has('start') && params.get('boot') === '0');
 const fast = reduced || resume || params.get('start') === 'title';
 const draw=makeTide(find<HTMLCanvasElement>('canvas'));
 const clamp=(x:number)=>Math.max(0,Math.min(x,1));

@@ -33,7 +33,8 @@ const v = String(stamp.getTime());
 const base = 'http://127.0.0.1:4321';
 const pages = [
   ['标题页（会播启动动画）', `${base}/?boot=1&v=${v}`],
-  ['标题页（直接看菜单）', `${base}/?state=home&v=${v}`],
+  ['标题页（直接看菜单）', `${base}/?start=menu&v=${v}`],
+  ['旧版标题页', `${base}/classic/?v=${v}`],
   ['作品', `${base}/works/?v=${v}`],
   ['文章', `${base}/articles/?v=${v}`],
   ['关于', `${base}/about/?v=${v}`],

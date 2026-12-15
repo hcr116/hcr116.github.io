@@ -60,7 +60,7 @@ if (!files.length) {
   /* 变量还可能写在 HTML 的内联 style 里，或者由 JS 用 setProperty 注入
      （--x / --gx 这种）。这两类都算"有定义"，否则护栏天天误报，最后没人看。 */
   const extra = [];
-  for (const name of readdirSync(DIST)) {
+  for (const name of readdirSync(DIST, { recursive: true })) {
     if (name.endsWith('.html')) extra.push(readFileSync(join(DIST, name), 'utf8'));
   }
   const jsDir = join(DIST, '_astro');

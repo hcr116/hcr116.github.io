@@ -27,9 +27,9 @@ function kindOf(to: URL): Kind {
   const from = location.pathname.replace(/\/index\.html$/, '/');
   const toPath = to.pathname;
 
-  if (toPath === '/signal/') return 'soft';
+  if (toPath === '/signal/' || toPath === '/classic/') return 'soft';
   if (toPath === '/' || toPath === '') return 'soft';        // 回首页 = 往上走，轻一点
-  if (from === '/' || from === '') return 'connect';          // 首页出发 = 正式进入
+  if (from === '/classic/' || from === '/' || from === '') return 'connect';          // 首页出发 = 正式进入
   if (toPath === '/lab/') return 'lab';
   if (from === '/lab/' && ['/articles/','/works/'].includes(toPath)) return 'back';
   if ((from.startsWith('/articles/combat/') && toPath === '/articles/') ||
@@ -70,14 +70,14 @@ function leave(href: string, kind: Kind): void {
   root.classList.add('xf-leaving', 'xf-' + kind);
 
   try {
-    if (new URL(href,location.href).pathname !== '/signal/') sessionStorage.setItem(KEY, kind);
+    if (!['/', '/signal/'].includes(new URL(href,location.href).pathname)) sessionStorage.setItem(KEY, kind);
   } catch {
     /* 隐私模式：退化成普通跳转 */
   }
 
   window.setTimeout(() => {
     window.location.href = href;
-  }, reduced() && location.pathname !== "/" ? 0 : OUT_MS[kind]);
+  }, reduced() && location.pathname !== "/classic/" ? 0 : OUT_MS[kind]);
 }
 
 /** 给全站站内链接挂上转场 */
