@@ -1,4 +1,5 @@
 import {titleFracture} from './title-fracture';
+import {pressButton} from './press-button';
 import {makeTide} from './tide';
 import {attachSfx} from './sfx';
 const find=<T extends HTMLElement=HTMLElement>(sel:string)=>document.querySelector<T>(sel)!;
@@ -12,7 +13,10 @@ const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const params = new URLSearchParams(location.search);
 const resume = params.get('start') === 'menu' || (!params.has('start') && params.get('boot') === '0');
 const fast = reduced || resume || params.get('start') === 'title';
-const draw=makeTide(find<HTMLCanvasElement>('canvas'));
+const sea=find<HTMLCanvasElement>('#sea');
+const draw=makeTide(sea,find<HTMLCanvasElement>('#foreground'));
+const printPrompt=pressButton(button,reduced);
+let promptAt=fast?17:15.25;
 const clamp=(x:number)=>Math.max(0,Math.min(x,1));
 const ease=(x:number)=>clamp(x)**2*(3-2*clamp(x));
 const mix='▒░∴△◇≡×ルアクヌ0#λ=∷┘';
@@ -22,8 +26,26 @@ function cipher(text:string,ratio:number){
 let clock=fast?17:0, stamp=performance.now(),last=-1,burst=0,changedAt=0,selected=0;
 let x=0,y=0,mx=0,my=0,mode='boot',waiting=false;
 const disturb=titleFracture(find('h1'),fast,reduced);
-let focusIndex=-1;
+let focusIndex=-1,dialTarget=-1,sweepUntil=0;
+function pointDial(i:number){
+  if(i===dialTarget)return;
+  dialTarget=i;
+  sweepUntil=clock+.85;
+  waiting=false;
+}
+// Only the five main links have constellations. The start and replay
+// controls also turn the dial, without selecting a menu entry.
+[button,footer.querySelector('a')!].forEach((control,i)=>{
+  const id=5+i;
+  const enter=()=>pointDial(id);
+  const leave=()=>{if(dialTarget===id)pointDial(focusIndex)};
+  control.addEventListener('pointerenter',enter);
+  control.addEventListener('focus',enter);
+  control.addEventListener('pointerleave',leave);
+  control.addEventListener('blur',leave);
+});
 function illuminate(i:number){
+  if(i>=0 || dialTarget<5)pointDial(i);
   if(focusIndex===i)return;
   focusIndex=i;
   waiting=false;
@@ -43,8 +65,10 @@ function frame(now:number) {
   clock+=Math.min(.13,Math.max(0,(now-stamp)/1000));stamp=now;
   const t=clock;
   disturb(t);
-  if (t-last>=(reduced ? .4 : 1/40) || last<0 || !waiting) {
-    last=t;x+=(mx-x)*.045;y+=(my-y)*.045;
+  const sweeping=t>15.25 && t<sweepUntil;
+  if (t-last>=(reduced ? .4 : sweeping ? 1/60-.001 : 1/40) || last<0 || !waiting) {
+    const follow=reduced?0:1-Math.exp(-1.38*Math.min(.1,t-last));
+    last=t;x+=(mx-x)*follow;y+=(my-y)*follow;
     if(t<17){
       const loading=clamp((t-.37)/7.72);
       rows.forEach((row,i)=>{
@@ -68,22 +92,24 @@ function frame(now:number) {
       word.style.scale=String(.966+.034*formation);
       word.style.filter='blur('+((1-formation)*3).toFixed(2)+'px)';
       sub.style.opacity=String(ease((t-13.2)/1.3));
-      if(t>15.25){button.hidden=false;button.style.filter='opacity('+ease((t-15.25)/1.7)+')'}
+      if(t>=promptAt)button.hidden=false;
     }else if(mode==='boot'){
       terminal.hidden=true;code.textContent='';word.removeAttribute('style');word.style.opacity='1';sub.style.opacity='1';
-      button.hidden=false;button.style.filter='';footer.hidden=false;mode='title';
+      button.hidden=false;footer.hidden=false;mode='title';
       if(resume){
         selected=Math.max(0,links.findIndex(link=>link.pathname==='/'+params.get('focus')+'/'));
         start();
       }
     }
     if(!reduced || !waiting) {
-      draw(reduced?0:t,ease((t-9)/7),x,y,burst,focusIndex,reduced);
-      scene.querySelector('canvas')!.style.opacity=String(.075+.925*ease((t-9.3)/4.9));
+      draw(reduced?0:t,ease((t-9)/7),x,y,burst,focusIndex,reduced,dialTarget);
+      sea.style.opacity=String(.075+.925*ease((t-9.3)/4.9));
+      if(!reduced && t>11.3)word.style.translate=(x*26).toFixed(2)+'px '+(y*13).toFixed(2)+'px';
       burst*=.69;if (burst<.07) burst=0;
       waiting=true;
     }
   }
+  if(!button.hidden)printPrompt(t-promptAt);
   requestAnimationFrame(frame);
 }
 window.addEventListener('resize',()=>{waiting=false});
@@ -99,7 +125,8 @@ function select(i:number,focus=false){
 }
 function start(){
   if (mode!=='title' && !(mode==='boot' && clock>=15.25))return;
-  button.style.filter='';clock=Math.max(clock,17);mode='menu';button.hidden=true;menu.hidden=false;footer.hidden=false;
+  pointDial(-1);
+  clock=Math.max(clock,17);mode='menu';button.hidden=true;menu.hidden=false;footer.hidden=false;
   terminal.hidden=true;word.style.filter='';select(selected);disturb(clock,true);
 }
 scene.addEventListener('click',event=>{
@@ -148,7 +175,7 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();start();return;
   }
   if(mode!=='menu')return;
-  if(e.key==='Escape'){mode='title';illuminate(-1);menu.hidden=true;button.hidden=false;button.style.filter='';return}
+  if(e.key==='Escape'){mode='title';illuminate(-1);menu.hidden=true;promptAt=clock;button.hidden=false;return}
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
     e.preventDefault();select(selected+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1),true)
   }

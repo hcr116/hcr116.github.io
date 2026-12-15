@@ -1,10 +1,13 @@
+import {starDial} from './star-dial';
 import {constellations} from './sky-focus';
 // An offline, seeded sky. Compute the dust band just once, then refract the
 // current sky in shallow strips so the reflected light follows its source.
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 const smooth=(v:number)=>clamp(v)**2*(3-2*clamp(v));
 const tau=Math.PI*2;
-export function makeTide(canvas:HTMLCanvasElement) {
+export function makeTide(canvas:HTMLCanvasElement,foreground:HTMLCanvasElement) {
+  const dial=starDial();
+  const front=foreground.getContext('2d')!;
   const g=canvas.getContext('2d',{alpha:false})!;
   const sky=document.createElement('canvas'), s=sky.getContext('2d')!;
   const dust=document.createElement('canvas'), d=dust.getContext('2d')!;
@@ -31,12 +34,46 @@ export function makeTide(canvas:HTMLCanvasElement) {
   const stars=Array.from({length:1320},()=>({x:r(),y:r(),z:r()**3,k:r()*tau,p:r(),sx:0,sy:0}));
   const skyMap=constellations(stars);
   const waves=Array.from({length:1500},()=>({x:(r()+r()-1),y:r(),k:r()*tau,w:r()}));
+  // Keep the existing star atlas, sea and signal glitches on their original seed.
+  let skySeed=731;
+  const random=()=>((skySeed=Math.imul(skySeed,1664525)+1013904223)>>>0)/4294967296;
+  // Resolve the distant dust into many smaller pinpoints. Cache them with
+  // the cloud so the faintest stars never crawl independently of the band.
+  d.fillStyle='#c9dcff';
+  for(let i=0;i<5200;i++){
+    const x=random()*640,y=random()*320;
+    const density=cloud.data[(Math.floor(y)*640+Math.floor(x))*4+3]/60;
+    if(density<.08)continue;
+    d.globalAlpha=density*(.09+.37*random()**3);
+    const size=.35+.52*random();
+    d.fillRect(x,y,size,size);
+  }
+  const lens=document.createElement('canvas');
+  lens.width=lens.height=96;
+  const l=lens.getContext('2d')!;
+  const disc=l.createRadialGradient(48,48,0,48,48,48);
+  disc.addColorStop(0,'#fff9e9');
+  disc.addColorStop(.18,'#f5f4e8d2');
+  disc.addColorStop(.34,'#dce6ff6b');
+  disc.addColorStop(.56,'#aecfff20');
+  disc.addColorStop(1,'#809fff00');
+  l.fillStyle=disc;l.fillRect(0,0,96,96);
+  const near=Array.from({length:42},(_,i)=>({
+    x:(i*.618034+.076)%1,y:random(),phase:random(),size:random(),light:random()
+  }));
+  // These few soft points are physically in front of the HTML name. Avoid
+  // putting them on the interaction plane or reflecting them in the water.
+  const close=Array.from({length:24},(_,i)=>({
+    x:(i*.381966+.18)%1,y:(i*.618034*.77+.17)%1,
+    phase:random(),size:random(),light:random()
+  }));
   let w=0,h=0,line=0,px=1;
   function resize(){
     px=Math.min(devicePixelRatio,1.6,2050/innerWidth);
     w=canvas.width=sky.width=Math.round(innerWidth*px);
     h=canvas.height=Math.round(innerHeight*px);
     line=sky.height=Math.round(h*.559);
+    foreground.width=w;foreground.height=h;
     skyMap.arrange(w,h);
   }
   resize();window.addEventListener('resize',resize);
@@ -50,7 +87,7 @@ export function makeTide(canvas:HTMLCanvasElement) {
     c.fillStyle=gr;c.fillRect(-radius,-radius,2*radius,2*radius);c.restore();
   };
   let lastTime=0;
-  return (time:number, reveal:number, mx:number,my:number, burst:number, target=-1, still=false)=>{
+  return (time:number, reveal:number, mx:number,my:number, burst:number, target=-1, still=false, bearing=-1)=>{
     const dt=Math.min(.1,Math.max(0,time-lastTime));
     lastTime=time;
     const t=time,cx=w*.5+mx*5*px;
@@ -58,37 +95,46 @@ export function makeTide(canvas:HTMLCanvasElement) {
     bg.addColorStop(0,'#04060c');bg.addColorStop(.55,'#0a0e17');
     bg.addColorStop(.91,'#151b27');bg.addColorStop(1,'#3b4351');
     s.fillStyle=bg;s.fillRect(0,0,w,line);
-    s.drawImage(dust,-w*.04+mx*3,-line*.04+my*3,w*1.08,line*1.08);
-    const radius=Math.min(w*.36,h*.42)*(1.026-.026*reveal);
-    // A low, broken arc leaves the central lettering clear.
-    s.save();s.translate(cx,line);s.lineWidth=px*.65;
-    const angle=t*.003;
-    for(let k=0;k<3;k++) {
-      s.strokeStyle=['#f2eece5e','#dbe3ef26','#cce2ff1a'][k];
-      s.beginPath();s.arc(0,0,radius+px*[0,5,26][k],Math.PI,tau);s.stroke();
-    }
-    for(let k=0;k<210;k++){
-      const a=k*Math.PI/210+angle%Math.PI;
-      const length=k%15?2:7;
-      s.strokeStyle=k%15?'#cfdcf238':'#f4edd581';
-      s.beginPath();s.moveTo(-Math.cos(a)*(radius+6*px),-Math.sin(a)*(radius+6*px));
-      s.lineTo(-Math.cos(a)*(radius+(6+length)*px),-Math.sin(a)*(radius+(6+length)*px));s.stroke();
-    }
-    s.restore();
-    const ax=cx+Math.cos(4.12+angle)*radius,ay=line+Math.sin(4.12+angle)*radius;
-    glow(s,ax,ay,36*px,.68);glow(s,ax,ay,85*px,.64,.018);
-    s.fillStyle='#fff7dc';s.fillRect(ax-1.2*px,ay-1.2*px,2.4*px,2.4*px);
+    // The same slow camera drift drives all layers. Parallax grows with
+    // inverse distance, while the constellation stars stay in the middle.
+    const unit=Math.max(.58,Math.min(1.5,Math.min(w/1280,h/720)/px))*px;
+    const panX=still?0:(mx*49+Math.sin(t*.119)*10)*unit;
+    const panY=still?0:(my*32+Math.sin(t*.086)*6)*unit;
+    s.drawImage(dust,-w*.04+panX*.048,-line*.04+panY*.048,w*1.08,line*1.08);
+    const push=.045*reveal+.033*Math.sin((t-17)*.082);
     for(const a of stars) {
-      const z=a.z,scale=1+z*(.05*reveal+.022*Math.sin(.052*t+a.k));
-      const x=w*(.5+(a.x-.5)*scale)+mx*z*17*px;
-      const y=line*(.52+(a.y-.52)*scale)+z*(my*12+Math.sin(.13*t+a.k)*5)*px;
+      const z=a.z,scale=1/(1-z*push);
+      const parallax=.075+.59*z*z;
+      const x=w*(.5+(a.x-.5)*scale)+panX*parallax;
+      const y=line*(.74+(a.y-.74)*scale)+panY*parallax;
       const pulse=.68+.29*Math.sin(t*(.47+a.p)+a.k);
-      const sz=Math.max(.8,(.42+z*1.26)*px);
-      s.globalAlpha=pulse*(.26+.72*z)*(.7+burst*.3);
+      const sz=Math.max(.78,(.48+z*1.36)*px);
+      s.globalAlpha=pulse*(.29+.7*z)*(.82+burst*.18);
       s.fillStyle=a.p>.74?'#ffeacb':'#ddeaff';
-      if(z>.93 && a.p>.4)glow(s,x,y,px*(4+a.p*9),.62);
+      if(z>.915 && a.p>.35)glow(s,x,y,unit*(6+a.p*15),.8);
+      if(z>.98 && a.p>.56)glow(s,x,y,unit*32,.43);
       a.sx=x+sz*.5;a.sy=y+sz*.5;
       s.fillRect(x,y,sz,sz);
+    }
+    s.globalAlpha=1;
+    const radius=Math.min(w*.435,h*.408)*(1.026-.026*reveal);
+    // On portrait screens raise the centre instead of flattening the dial.
+    const lift=Math.min(radius*.54,Math.max(0,.238*h-.61*radius));
+    dial(s,w*.5+mx*13*unit,line-lift+my*5*unit,radius,bearing,dt,still,mx,my);
+
+    // A very slow perspective pass. Each near point fades at both depth
+    // boundaries, then recycles invisibly. Leave the lettering in focus.
+    for(const a of near){
+      const travel=(a.phase+t/102)%1;
+      const depth=1/(1.29-travel*.65);
+      const x=w*(.5+(a.x-.5)*depth)+panX*depth;
+      const y=line*(.74+(a.y-.74)*depth)+panY*depth;
+      const fade=smooth(travel/.14)*smooth((1-travel)/.2);
+      const behindTitle=smooth((y/h-.255)/.095)*(1-smooth((Math.abs(x/w-.5)-.23)/.13));
+      const light=(.2+.4*a.light)*(.82+.18*Math.sin(t*.47+a.phase*tau));
+      const size=(3.6+11*a.size**2)*depth*depth*unit;
+      s.globalAlpha=fade*light*(1-.92*behindTitle)*smooth((line-y)/(.16*line));
+      s.drawImage(lens,x-size,y-size,size*2,size*2);
     }
     s.globalAlpha=1;
     skyMap.paint(s,target,t,dt,px,still);
@@ -130,6 +176,22 @@ export function makeTide(canvas:HTMLCanvasElement) {
     glow(g,cx,line,.38*w,.69,.008);glow(g,cx,line,90*px,.72,.08);
     g.fillStyle='#faf6ec6b';g.fillRect(0,line,w,1);
     g.fillStyle='#fffbe9';g.save();g.translate(cx,line);g.rotate(Math.PI/4);g.fillRect(-2*px,-2*px,4*px,4*px);g.restore();
+    front.clearRect(0,0,w,h);
+    if(reveal>0){
+      for(const a of close){
+        const travel=(a.phase+t/89)%1;
+        const depth=1/(1.32-.72*travel);
+        const x=w*(.5+(a.x-.5)*depth)+panX*1.75*depth;
+        const y=h*(.43+(a.y-.43)*depth)+panY*1.75*depth;
+        const fade=smooth(travel/.18)*smooth((1-travel)/.24);
+        const centre=1-smooth((Math.abs(x/w-.5)-.24)/.15);
+        const mask=1-centre*smooth((y/h-.55)/.13);
+        const size=(5+20*a.size**2)*unit*depth;
+        front.globalAlpha=reveal*fade*mask*(.2+.29*a.light)*(.81+.19*Math.sin(t*.61+a.phase*tau));
+        front.drawImage(lens,x-size,y-size,size*2,size*2);
+        if(a.size<.5)glow(front,x,y,unit*2.4,.96);
+      }
+    }
     if(burst>0) {
       for(let k=0;k<11;k++){
         const y=r()*line,hh=Math.max(1,r()**3*15*px);

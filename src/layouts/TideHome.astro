@@ -36,6 +36,7 @@ const routes = [['简介','/brief/'],['作品','/works/'],['文章','/articles/'
     </h1>
     <div id="sub">黄晨睿　 /　 动作游戏战斗策划</div>
   </div>
+  <canvas id="foreground" aria-hidden="true"></canvas>
   <div class="console" aria-hidden="true">
     <div class="log"><b>LOADING <i>_</i></b>
       <ol>{checks.map((text,i)=><li><small>{String(i+1).padStart(2,'0')}</small>{text}</li>)}</ol>
@@ -44,7 +45,10 @@ const routes = [['简介','/brief/'],['作品','/works/'],['文章','/articles/'
     <div class="strip"></div>
   </div>
   <div id="decode" aria-hidden="true"></div>
-  <button id="start" hidden>Press Any Button</button>
+  <button id="start" hidden>
+    <span>Press Any Button</span>
+    <canvas aria-hidden="true"></canvas>
+  </button>
   <nav aria-label="主菜单" hidden>{routes.map(([label,url],i)=><a href={url}><small>0{i+1}</small><span>{label}</span></a>)}</nav>
   <footer hidden><span>© 2026　黄晨睿</span><a href={alias ? '/signal/' : '/'} aria-label="重播开场">↺　重播</a></footer>
   <div class="glass" aria-hidden="true"></div><div class="curtain"></div>

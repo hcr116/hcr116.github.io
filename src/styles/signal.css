@@ -51,10 +51,12 @@ li.noise{color:#fff;text-shadow:-3px 0 #ff824ea8,2px 0 #93ddffa8;transform:trans
 a,button{font:inherit;color:inherit;cursor:pointer;text-decoration:none;border:none;background:none}
 button:focus-visible,a:focus-visible{outline:1px solid #fffbef;outline-offset:5px}
 #start,nav{position:absolute;top:73%;left:50%;transform:translate(-50%,-50%)}
-#start{font:clamp(14px,1.24vw,20px) Georgia,serif;letter-spacing:.13em;width:min(300px,70vw);padding:12px;animation:pulse 3.6s ease-in-out infinite}
-#start:after,#start:before{content:'';position:absolute;bottom:5px;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,#e6e4dbaf 40%,#e6e4dbaf 60%,transparent)}
-#start:before{margin:auto;width:5px;height:5px;bottom:3px;background:#eee;transform:rotate(45deg);box-shadow:0 0 8px #fbf6e4}
-@keyframes pulse{0%,100%{opacity:.68}50%{opacity:1}}
+#start{width:clamp(226px,min(23.74vw,42.8vh),410px);height:clamp(48px,6.9vh,74px);
+  padding:0;overflow:visible;font:clamp(14px,1.54vw,24px)/1 Arial,sans-serif}
+#start span{display:block;padding-bottom:.4em;border-bottom:1px solid currentColor}
+#start.printed span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;white-space:nowrap}
+#start canvas{width:152.672%;height:auto;inset:50% auto auto 50%;transform:translate(-50%,-34%);visibility:hidden}
+#start.printed canvas{visibility:visible}
 nav{display:flex;gap:clamp(12px,1.8vw,35px);justify-content:center;white-space:nowrap}
 nav a{position:relative;padding:.64em .88em;font-size:clamp(14px,1.24vw,22px);letter-spacing:.12em;color:#c4c4c4;animation:materialize .3s ease-out both}
 nav small{font:10px monospace;opacity:.68;vertical-align:middle;margin-right:.75em}
@@ -68,6 +70,7 @@ footer{position:absolute;bottom:max(4%,env(safe-area-inset-bottom));inset-inline
 footer a:hover{color:white}
 .glass{background:repeating-linear-gradient(#03040613 0 1px,transparent 1px 3px),radial-gradient(ellipse,transparent 48%,#01020655);mix-blend-mode:multiply}
 .glass:after{content:'';position:absolute;inset:-6%;background:url('/textures/crt-noise.png');opacity:.052;animation:grain .28s steps(1) infinite}
+#word h1{filter:drop-shadow(0 .038em .035em #020510b0) drop-shadow(0 .08em .14em #02040bc4)}
 @keyframes grain{25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(5%,3%)}}
 .curtain{background:#05060c;transform:scaleY(0);transform-origin:bottom;transition:transform .3s cubic-bezier(.35,.15,.26,1)}
 .leaving .curtain{transform:scaleY(1)}
