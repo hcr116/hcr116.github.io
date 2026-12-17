@@ -1,0 +1,68 @@
+---
+// Drawn on a 900-unit grid. Capital height 100, baseline 112.
+// Each impression reuses the same outlines, including the fracture layers.
+const glyphs = [
+  // H: the cross stroke rises from a distant horizon.
+  [0, 'M0 12H44L29 17V107L42 112H0L11 107V17Z M54 12H99L87 17V107L99 112H55L69 107V17Z M29 60H69V63H29Z'],
+  [99, 'M0 49L23 46V91Q23 108 35 108Q46 108 51 94V53L43 49L67 46V106L75 110L52 113V101Q46 114 29 114Q7 114 7 93V53Z'],
+  [176, 'M4 57Q15 46 31 46Q53 46 53 64V101Q53 113 61 106L62 108Q56 114 49 114Q39 114 37 103Q31 114 17 114Q0 114 0 99Q0 82 37 76V62Q37 48 27 49Q17 49 13 55L19 62L10 71L2 62Z M37 79Q16 84 16 98Q16 109 24 109Q32 109 37 99Z'],
+  [238, 'M0 49L24 46V59Q30 46 46 46Q67 46 67 67V108L75 112H43L51 108V65Q51 51 40 51Q29 51 24 65V108L32 112H0L8 108V53Z'],
+  // The lower bowl of g closes below the baseline like a receding ripple.
+  [315, 'M63 39L68 45L62 51L56 46Q51 46 48 51Q55 57 55 66Q55 86 29 87Q21 87 17 85Q9 88 9 93Q9 97 19 97H40Q64 97 64 115Q64 139 28 139Q0 139 0 125Q0 117 13 112Q3 109 3 100Q3 89 14 84Q3 79 3 67Q3 46 29 46Q38 46 46 50Q51 39 63 39Z M29 48Q18 48 18 67Q18 85 29 85Q40 85 40 67Q40 48 29 48Z M18 113Q10 117 10 124Q10 136 30 136Q54 136 54 121Q54 113 39 113Z'],
+  // C: one luminous crescent, open on the right.
+  [387, 'M92 28C79 9 53 6 35 14C-12 33 -10 97 36 112C59 120 82 110 94 90C68 115 24 102 24 62C24 24 63 4 92 28Z'],
+  [480, 'M0 14L24 9V59Q30 46 46 46Q67 46 67 67V108L75 112H43L51 108V65Q51 51 40 51Q29 51 24 65V108L32 112H0L8 108V18Z'],
+  [557, 'M17 76C16 98 23 110 38 110Q51 110 58 96L60 97Q52 114 33 114C-11 114 -10 46 32 46Q58 46 60 76Z M17 73H44Q44 48 32 48Q19 48 17 73Z'],
+  [619, 'M0 49L24 46V59Q30 46 46 46Q67 46 67 67V108L75 112H43L51 108V65Q51 51 40 51Q29 51 24 65V108L32 112H0L8 108V53Z'],
+  // R: the leg extends into a long, tapered wake beneath the final u.
+  [704, 'M0 12H43C98 12 96 61 49 64C82 68 77 137 153 119C69 147 68 91 46 70Q42 65 30 65V107L45 112H0L12 107V17Z M30 15V62H39Q62 62 62 38Q62 15 39 15Z'],
+  [792, 'M0 49L23 46V91Q23 108 35 108Q46 108 51 94V53L43 49L67 46V106L75 110L52 113V101Q46 114 29 114Q7 114 7 93V53Z'],
+  [868, 'M0 49L24 46V108L32 112H0L8 108V53Z M16 9L19 20L29 23L19 26L16 38L13 26L3 23L13 20Z']
+] as const;
+const view='0 -10 900 160';
+---
+<h1 aria-label="Huang Chen Rui" data-edges={[...glyphs.map(([x])=>x),900].join(',')}>
+  <span class="ink" aria-hidden="true">
+    <svg viewBox={view} fill="none">
+      <defs>
+        <g id="signature-letters" fill-rule="evenodd">
+          {glyphs.map(([x,path])=><path transform={`translate(${x} 0)`} d={path}/>)}
+        </g>
+        <linearGradient id="moonlight" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="140">
+          <stop stop-color="#fff9e7"/><stop offset=".52" stop-color="#f7f5ee"/>
+          <stop offset=".83" stop-color="#e0e3e7"/><stop offset="1" stop-color="#9eaab9"/>
+        </linearGradient>
+        <linearGradient id="horizon-ray" gradientUnits="userSpaceOnUse" x1="-245" x2="1145">
+          <stop stop-color="#efebd9" stop-opacity="0"/><stop offset=".19" stop-color="#efebd9" stop-opacity=".86"/>
+          <stop offset=".5" stop-color="#efebd9" stop-opacity=".27"/>
+          <stop offset=".81" stop-color="#efebd9" stop-opacity=".86"/><stop offset="1" stop-color="#efebd9" stop-opacity="0"/>
+        </linearGradient>
+        <radialGradient id="beacon">
+          <stop stop-color="#fffef0"/><stop offset=".12" stop-color="#fff5d6" stop-opacity=".8"/>
+          <stop offset=".45" stop-color="#d4e6ff" stop-opacity=".22"/><stop offset="1" stop-color="#c7dfff" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <path d="M-245 112H1145" stroke="url(#horizon-ray)" stroke-width="1.2"/>
+      <g transform="translate(442 62)">
+        <circle r="47" stroke="#f8f1d8" stroke-opacity=".68" stroke-width=".85" stroke-dasharray="99 7 19 22"/>
+        <ellipse rx="82" ry="19" transform="rotate(-31)" stroke="#ccdef4" stroke-opacity=".42" stroke-width="1"/>
+      </g>
+      <use href="#signature-letters" fill="url(#moonlight)"/>
+      <g transform="translate(442 62)">
+        <path d="M-82 0A82 19 0 0 0 82 0" transform="rotate(-31)" stroke="#fff1cb" stroke-width="1.35"/>
+        <circle r="22" fill="url(#beacon)" opacity=".65"/>
+        <path d="M0 -21L2 -2L14 0L2 2L0 21L-2 2L-14 0L-2 -2Z" fill="#fff6d9"/>
+        <g class="satellite" opacity=".73">
+          <circle cx="47" r="10" fill="url(#beacon)"/>
+          <circle cx="47" r="2.2" fill="#fffae8"/>
+        </g>
+      </g>
+      <circle cx="884" cy="23" r="22" fill="url(#beacon)" opacity=".65"/>
+    </svg>
+  </span>
+  {['slab','cut','echo','tear'].map(layer=>
+    <span class={layer} aria-hidden="true">
+      <svg viewBox={view}><use href="#signature-letters" fill="currentColor"/></svg>
+    </span>
+  )}
+</h1>

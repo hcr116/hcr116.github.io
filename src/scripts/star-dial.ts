@@ -7,7 +7,7 @@ const idle=.68*rad;
 // The two jewels are antipodal. Pick the one that gives a distinct sweep,
 // avoiding a full turn on a small change of direction.
 export function starDial(){
-  let angle=-33*rad,velocity=idle,goal=angle,last=-1;
+  let angle=-33*rad,velocity=idle,goal=angle,last=-1,focus=0;
   function advance(target:number,dt:number,still:boolean){
     if(last!==target && target>=0){
       const delta=stops[target]-angle;
@@ -66,6 +66,11 @@ export function starDial(){
   return (c:CanvasRenderingContext2D,cx:number,cy:number,radius:number,
           target:number,dt:number,still:boolean,mx:number,my:number)=>{
     advance(target,dt,still);
+    // Yield to the constellation before its first edge appears. Recover
+    // more slowly so crossing narrow gaps doesn't flash the dial.
+    const active=target>=0 && target<5;
+    focus=still?Number(active):focus+(Number(active)-focus)*(1-Math.exp(-dt*(active?19:3)));
+    const exposure=.55-.33*focus;
     const scale=radius/300;
     const tilt=still?0:mx*.044;
     const weight=Math.max(1,Math.min(1.48,1/scale));
@@ -77,21 +82,21 @@ export function starDial(){
     light.addColorStop(1,'#95a4bc');
     c.strokeStyle=light;
     function rim(r:number,width:number,alpha:number){
-      c.lineWidth=width<2?width*weight:width;c.globalAlpha=alpha;
+      c.lineWidth=width*weight;c.globalAlpha=alpha*exposure;
       c.beginPath();c.arc(0,0,r,0,turn);c.stroke();
     }
     // Open index rail: leave the underlying stars visible between the strokes.
     rim(300,1.1,.72);rim(302,.6,.35);rim(315,.65,.32);rim(328,.55,.22);
     c.save();c.rotate(angle);
     for(let i=0;i<3;i++){
-      c.lineWidth=[.7,.9,1.25][i]*weight;c.globalAlpha=[.4,.69,.91][i];c.stroke(ticks[i]);
+      c.lineWidth=[.7,.9,1.25][i]*weight;c.globalAlpha=[.4,.69,.91][i]*exposure;c.stroke(ticks[i]);
     }
-    c.lineWidth=1.45;c.globalAlpha=.62;c.stroke(segments);
+    c.lineWidth=1.45;c.globalAlpha=.62*exposure;c.stroke(segments);
     c.restore();
 
     c.save();c.rotate(-angle*.42+.13);
-    c.lineWidth=.85*weight;c.globalAlpha=.53;c.stroke(outer);
-    c.globalAlpha=.68;c.stroke(diamonds);
+    c.lineWidth=.85*weight;c.globalAlpha=.53*exposure;c.stroke(outer);
+    c.globalAlpha=.68*exposure;c.stroke(diamonds);
     c.restore();
     for(const a of [angle,angle+Math.PI]){
       const x=Math.sin(a)*300,y=-Math.cos(a)*300;
@@ -100,10 +105,11 @@ export function starDial(){
       const gleam=c.createRadialGradient(0,0,0,0,0,34);
       gleam.addColorStop(0,'#fffdec');gleam.addColorStop(.12,'#fff4c593');
       gleam.addColorStop(.43,'#cfddff2b');gleam.addColorStop(1,'#a9c4ff00');
-      c.globalAlpha=(target<0 ? .78 : 1)*Math.min(1,(36-y)/72);
+      const lightLevel=Math.min(1,(36-y)/72)*(.58-.48*focus);
+      c.globalAlpha=lightLevel;
       c.fillStyle=gleam;
       c.fillRect(-34,-34,68,68);
-      c.save();c.scale(2.35,.044);c.fillRect(-34,-34,68,68);c.restore();
+      c.save();c.globalAlpha*=1-focus;c.scale(1.9,.036);c.fillRect(-34,-34,68,68);c.restore();
       c.rotate(a);
       c.fillStyle='#fffbe8';
       c.beginPath();c.moveTo(0,-7);c.lineTo(2.5,0);c.lineTo(0,7);c.lineTo(-2.5,0);c.fill();
@@ -112,5 +118,6 @@ export function starDial(){
       c.restore();
     }
     c.restore();
+    return angle;
   };
 }

@@ -59,7 +59,7 @@ export function constellations(stars:Star[]) {
         const dx=b.sx-a.sx,dy=b.sy-a.sy;
         const gap=Math.min(.18,3.8*px/Math.max(1,Math.hypot(dx,dy)));
         const end=gap+(1-2*gap)*f;
-        c.globalAlpha=group.light*(.37+.055*Math.sin(t*.7+i));
+        c.globalAlpha=group.light*(.58+.055*Math.sin(t*.7+i));
         c.beginPath();c.moveTo(a.sx+dx*gap,a.sy+dy*gap);c.lineTo(a.sx+dx*end,a.sy+dy*end);c.stroke();
       });
       members.forEach((a,i)=>{

@@ -1,10 +1,17 @@
 import {starDial} from './star-dial';
+import type {Pulse} from './title-fracture';
 import {constellations} from './sky-focus';
 // An offline, seeded sky. Compute the dust band just once, then refract the
 // current sky in shallow strips so the reflected light follows its source.
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 const smooth=(v:number)=>clamp(v)**2*(3-2*clamp(v));
 const tau=Math.PI*2;
+// Soft ends confine the stepped displacement to the same row as the cut.
+function weight(p:Pulse,x:number,y:number){
+  const dy=Math.abs(y-p.y)/p.height;
+  if(dy>1)return 0;
+  return smooth(1-Math.abs(x-p.x)/p.width)*smooth(1-dy);
+}
 export function makeTide(canvas:HTMLCanvasElement,foreground:HTMLCanvasElement) {
   const dial=starDial();
   const front=foreground.getContext('2d')!;
@@ -87,7 +94,7 @@ export function makeTide(canvas:HTMLCanvasElement,foreground:HTMLCanvasElement) 
     c.fillStyle=gr;c.fillRect(-radius,-radius,2*radius,2*radius);c.restore();
   };
   let lastTime=0;
-  return (time:number, reveal:number, mx:number,my:number, burst:number, target=-1, still=false, bearing=-1)=>{
+  return (time:number, reveal:number, mx:number,my:number, burst:number, target=-1, still=false, bearing=-1,pulse?:Pulse)=>{
     const dt=Math.min(.1,Math.max(0,time-lastTime));
     lastTime=time;
     const t=time,cx=w*.5+mx*5*px;
@@ -105,30 +112,40 @@ export function makeTide(canvas:HTMLCanvasElement,foreground:HTMLCanvasElement) 
     for(const a of stars) {
       const z=a.z,scale=1/(1-z*push);
       const parallax=.075+.59*z*z;
-      const x=w*(.5+(a.x-.5)*scale)+panX*parallax;
+      const home=w*(.5+(a.x-.5)*scale)+panX*parallax;
       const y=line*(.74+(a.y-.74)*scale)+panY*parallax;
-      const pulse=.68+.29*Math.sin(t*(.47+a.p)+a.k);
+      const hit=pulse?weight(pulse,home,y):0;
+      const light=pulse?hit*pulse.light:0;
+      const x=pulse && hit?home+hit*(pulse.dx*(1.9+z*1.6)+(pulse.x-home)*pulse.gather*.58):home;
+      const blink=.68+.29*Math.sin(t*(.47+a.p)+a.k);
       const sz=Math.max(.78,(.48+z*1.36)*px);
-      s.globalAlpha=pulse*(.29+.7*z)*(.82+burst*.18);
+      if(light>.04){
+        s.globalAlpha=Math.min(.76,light*1.25);
+        s.fillStyle='#e7f0ff';
+        s.fillRect(home,y,x-home,Math.max(.7,.68*px));
+        glow(s,x,y,unit*(6+light*12),.78);
+      }
+      s.globalAlpha=Math.min(1,blink*(.29+.7*z)*(.82+burst*.18)+light*1.6);
       s.fillStyle=a.p>.74?'#ffeacb':'#ddeaff';
       if(z>.915 && a.p>.35)glow(s,x,y,unit*(6+a.p*15),.8);
       if(z>.98 && a.p>.56)glow(s,x,y,unit*32,.43);
       a.sx=x+sz*.5;a.sy=y+sz*.5;
-      s.fillRect(x,y,sz,sz);
+      s.fillRect(x,y,sz+light*unit*1.7,sz+light*unit*.8);
     }
     s.globalAlpha=1;
     const radius=Math.min(w*.435,h*.408)*(1.026-.026*reveal);
     // On portrait screens raise the centre instead of flattening the dial.
     const lift=Math.min(radius*.54,Math.max(0,.238*h-.61*radius));
-    dial(s,w*.5+mx*13*unit,line-lift+my*5*unit,radius,bearing,dt,still,mx,my);
+    const bearingAngle=dial(s,w*.5+mx*13*unit,line-lift+my*5*unit,radius,bearing,dt,still,mx,my);
 
     // A very slow perspective pass. Each near point fades at both depth
     // boundaries, then recycles invisibly. Leave the lettering in focus.
     for(const a of near){
       const travel=(a.phase+t/102)%1;
       const depth=1/(1.29-travel*.65);
-      const x=w*(.5+(a.x-.5)*depth)+panX*depth;
+      let x=w*(.5+(a.x-.5)*depth)+panX*depth;
       const y=line*(.74+(a.y-.74)*depth)+panY*depth;
+      if(pulse)x+=weight(pulse,x,y)*pulse.dx*2.2;
       const fade=smooth(travel/.14)*smooth((1-travel)/.2);
       const behindTitle=smooth((y/h-.255)/.095)*(1-smooth((Math.abs(x/w-.5)-.23)/.13));
       const light=(.2+.4*a.light)*(.82+.18*Math.sin(t*.47+a.phase*tau));
@@ -181,8 +198,9 @@ export function makeTide(canvas:HTMLCanvasElement,foreground:HTMLCanvasElement) 
       for(const a of close){
         const travel=(a.phase+t/89)%1;
         const depth=1/(1.32-.72*travel);
-        const x=w*(.5+(a.x-.5)*depth)+panX*1.75*depth;
+        let x=w*(.5+(a.x-.5)*depth)+panX*1.75*depth;
         const y=h*(.43+(a.y-.43)*depth)+panY*1.75*depth;
+        if(pulse)x+=weight(pulse,x,y)*pulse.dx*3.1;
         const fade=smooth(travel/.18)*smooth((1-travel)/.24);
         const centre=1-smooth((Math.abs(x/w-.5)-.24)/.15);
         const mask=1-centre*smooth((y/h-.55)/.13);
@@ -192,11 +210,13 @@ export function makeTide(canvas:HTMLCanvasElement,foreground:HTMLCanvasElement) 
         if(a.size<.5)glow(front,x,y,unit*2.4,.96);
       }
     }
+    pulse?.paint(front);
     if(burst>0) {
       for(let k=0;k<11;k++){
         const y=r()*line,hh=Math.max(1,r()**3*15*px);
         g.drawImage(sky,0,y,w,hh,(r()-.5)*burst*54*px,y,w,hh);
       }
     }
+    return bearingAngle;
   };
 }

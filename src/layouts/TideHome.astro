@@ -1,4 +1,5 @@
 ---
+import TideSignature from '../components/TideSignature.astro';
 import {countCombat, countCombatWords, countImages} from '../data/counts';
 import '../styles/signal.css';
 const alias = Astro.url.pathname.startsWith('/signal');
@@ -22,18 +23,13 @@ const routes = [['简介','/brief/'],['作品','/works/'],['文章','/articles/'
   <meta property="og:description" content={description}/>
   <meta property="og:url" content={canonical}/>
   <link rel="icon" href="/favicon.svg"/>
-  <link rel="preload" href="/fonts/bodonimoda.woff2" as="font" type="font/woff2" crossorigin/>
   <title>黄晨睿 · 战斗策划 | 潮汐</title>
 </head>
 <body>
 <main id="signal">
   <canvas id="sea" aria-hidden="true"></canvas>
   <div id="word">
-    <h1 aria-label="Huang Chen Rui">
-      {['ink','slab','cut','echo','tear'].map(layer =>
-        <span class={layer} aria-hidden="true"><span>Huang</span><span>Chen</span><span>Rui</span></span>
-      )}
-    </h1>
+    <TideSignature />
     <div id="sub">黄晨睿　 /　 动作游戏战斗策划</div>
   </div>
   <canvas id="foreground" aria-hidden="true"></canvas>

@@ -25,6 +25,7 @@ function cipher(text:string,ratio:number){
 }
 let clock=fast?17:0, stamp=performance.now(),last=-1,burst=0,changedAt=0,selected=0;
 let x=0,y=0,mx=0,my=0,mode='boot',waiting=false;
+const satellite=word.querySelector<SVGGElement>('.satellite')!;
 const disturb=titleFracture(find('h1'),fast,reduced);
 let focusIndex=-1,dialTarget=-1,sweepUntil=0;
 function pointDial(i:number){
@@ -47,6 +48,7 @@ function pointDial(i:number){
 function illuminate(i:number){
   if(i>=0 || dialTarget<5)pointDial(i);
   if(focusIndex===i)return;
+  if(i<0 || mode==='menu')disturb.trigger(clock,'hover',i);
   focusIndex=i;
   waiting=false;
 }
@@ -64,8 +66,8 @@ function glitch(){
 function frame(now:number) {
   clock+=Math.min(.13,Math.max(0,(now-stamp)/1000));stamp=now;
   const t=clock;
-  disturb(t);
-  const sweeping=t>15.25 && t<sweepUntil;
+  const pulse=disturb.tick(t,sea.width/innerWidth);
+  const sweeping=!!pulse || (t>15.25 && t<sweepUntil);
   if (t-last>=(reduced ? .4 : sweeping ? 1/60-.001 : 1/40) || last<0 || !waiting) {
     const follow=reduced?0:1-Math.exp(-1.38*Math.min(.1,t-last));
     last=t;x+=(mx-x)*follow;y+=(my-y)*follow;
@@ -102,7 +104,9 @@ function frame(now:number) {
       }
     }
     if(!reduced || !waiting) {
-      draw(reduced?0:t,ease((t-9)/7),x,y,burst,focusIndex,reduced,dialTarget);
+      const angle=draw(reduced?0:t,ease((t-9)/7),x,y,burst,focusIndex,reduced,dialTarget,pulse);
+      // Counter-rotate the satellite in the C with the outer rail.
+      satellite.setAttribute('transform','rotate('+(-angle*180/Math.PI*.42-42)+')');
       sea.style.opacity=String(.075+.925*ease((t-9.3)/4.9));
       if(!reduced && t>11.3)word.style.translate=(x*26).toFixed(2)+'px '+(y*13).toFixed(2)+'px';
       burst*=.69;if (burst<.07) burst=0;
@@ -127,7 +131,7 @@ function start(){
   if (mode!=='title' && !(mode==='boot' && clock>=15.25))return;
   pointDial(-1);
   clock=Math.max(clock,17);mode='menu';button.hidden=true;menu.hidden=false;footer.hidden=false;
-  terminal.hidden=true;word.style.filter='';select(selected);disturb(clock,true);
+  terminal.hidden=true;word.style.filter='';select(selected);disturb.trigger(clock,'confirm',-1);
 }
 scene.addEventListener('click',event=>{
   if(!(event.target as Element).closest('a'))start();
@@ -148,6 +152,7 @@ for (const link of links) {
     event.preventDefault();
     if(mode!=='menu')return;
     mode='locked';link.classList.add('confirmed');
+    disturb.trigger(clock,'confirm',links.indexOf(link));
     if (link.hash==='#signal') {
       glitch();
       const label=link.querySelector('span')!;
