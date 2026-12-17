@@ -1,7 +1,7 @@
 import {titleFracture} from './title-fracture';
 import {pressButton} from './press-button';
 import {makeTide} from './tide';
-import {attachSfx} from './sfx';
+import {sceneClock} from './scene-clock';
 const find=<T extends HTMLElement=HTMLElement>(sel:string)=>document.querySelector<T>(sel)!;
 const scene=find('#signal'), word=find('#word'), terminal=find('.console'), sub=find('#sub'), code=find('#decode');
 const button=find<HTMLButtonElement>('#start'), menu=find('nav'), footer=find('footer');
@@ -25,11 +25,13 @@ function cipher(text:string,ratio:number){
 }
 let clock=fast?17:0, stamp=performance.now(),last=-1,burst=0,changedAt=0,selected=0;
 let x=0,y=0,mx=0,my=0,mode='boot',waiting=false;
+const cycle=sceneClock(scene,reduced,()=>{waiting=false});
 const satellite=word.querySelector<SVGGElement>('.satellite')!;
 const disturb=titleFracture(find('h1'),fast,reduced);
 let focusIndex=-1,dialTarget=-1,sweepUntil=0;
 function pointDial(i:number){
   if(i===dialTarget)return;
+  if(i>=0)cycle.sound.shift(i);
   dialTarget=i;
   sweepUntil=clock+.85;
   waiting=false;
@@ -52,13 +54,12 @@ function illuminate(i:number){
   focusIndex=i;
   waiting=false;
 }
+// Keep the current constellation across the gaps between menu entries.
 menu.addEventListener('pointerleave',()=>illuminate(-1));
-menu.addEventListener('pointermove',e=>{if(e.target===menu)illuminate(-1)});
 menu.addEventListener('focusout',event=>{
   if(!menu.contains(event.relatedTarget as Node|null))illuminate(-1);
 });
 
-attachSfx();
 function glitch(){
   if (reduced) return;
   burst=1;word.classList.remove('break');void word.offsetWidth;word.classList.add('break');
@@ -66,8 +67,9 @@ function glitch(){
 function frame(now:number) {
   clock+=Math.min(.13,Math.max(0,(now-stamp)/1000));stamp=now;
   const t=clock;
+  const day=cycle.tick(t,t>=17);
   const pulse=disturb.tick(t,sea.width/innerWidth);
-  const sweeping=!!pulse || (t>15.25 && t<sweepUntil);
+  const sweeping=!!pulse || day.fast || t<sweepUntil;
   if (t-last>=(reduced ? .4 : sweeping ? 1/60-.001 : 1/40) || last<0 || !waiting) {
     const follow=reduced?0:1-Math.exp(-1.38*Math.min(.1,t-last));
     last=t;x+=(mx-x)*follow;y+=(my-y)*follow;
@@ -104,11 +106,10 @@ function frame(now:number) {
       }
     }
     if(!reduced || !waiting) {
-      const angle=draw(reduced?0:t,ease((t-9)/7),x,y,burst,focusIndex,reduced,dialTarget,pulse);
-      // Counter-rotate the satellite in the C with the outer rail.
-      satellite.setAttribute('transform','rotate('+(-angle*180/Math.PI*.42-42)+')');
+      draw(reduced?0:t,ease((t-9)/7),x,y,burst,focusIndex,reduced,dialTarget,pulse,day.sky,day.dial,cycle.place);
+      // The C traces one solar orbit, with the satellite at the top at noon.
+      satellite.setAttribute('transform','rotate('+(day.dial*1.5+90)+')');
       sea.style.opacity=String(.075+.925*ease((t-9.3)/4.9));
-      if(!reduced && t>11.3)word.style.translate=(x*26).toFixed(2)+'px '+(y*13).toFixed(2)+'px';
       burst*=.69;if (burst<.07) burst=0;
       waiting=true;
     }
@@ -118,7 +119,9 @@ function frame(now:number) {
 }
 window.addEventListener('resize',()=>{waiting=false});
 document.addEventListener('visibilitychange',()=>{stamp=performance.now()});
-window.addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
+window.addEventListener('pointermove',e=>{
+  if(!cycle.dragging){mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5}
+});
 function select(i:number,focus=false){
   selected=(i+links.length)%links.length;
   links.forEach((a,n)=>a.classList.toggle('selected',n===selected));
@@ -129,12 +132,13 @@ function select(i:number,focus=false){
 }
 function start(){
   if (mode!=='title' && !(mode==='boot' && clock>=15.25))return;
+  if(mode==='title')cycle.sound.latch();
   pointDial(-1);
   clock=Math.max(clock,17);mode='menu';button.hidden=true;menu.hidden=false;footer.hidden=false;
   terminal.hidden=true;word.style.filter='';select(selected);disturb.trigger(clock,'confirm',-1);
 }
 scene.addEventListener('click',event=>{
-  if(!(event.target as Element).closest('a'))start();
+  if(!(event.target as Element).closest('a,#time-panel,#time-arc'))start();
 });
 for (const link of links) {
   const highlight=()=>{
@@ -152,6 +156,7 @@ for (const link of links) {
     event.preventDefault();
     if(mode!=='menu')return;
     mode='locked';link.classList.add('confirmed');
+    cycle.sound.latch();
     disturb.trigger(clock,'confirm',links.indexOf(link));
     if (link.hash==='#signal') {
       glitch();
@@ -173,6 +178,10 @@ window.addEventListener('pageshow',e=>{
   if(e.persisted){illuminate(-1);mode='menu';scene.classList.remove('leaving');links.forEach(a=>a.classList.remove('confirmed'))}
 });
 window.addEventListener('keydown',e=>{
+  if((e.target as Element)?.closest?.('#time-panel')){
+    if(e.key==='Escape')(document.activeElement as HTMLElement)?.blur();
+    return;
+  }
   if(e.repeat || e.metaKey || e.altKey || e.ctrlKey || ['Tab','Shift','Control','Alt','Meta'].includes(e.key))return;
   if(document.activeElement?.closest('footer') && e.key==='Enter')return;
   if(mode==='title' || mode==='boot'){

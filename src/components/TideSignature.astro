@@ -32,10 +32,19 @@ const view='0 -10 900 160';
           <stop stop-color="#fff9e7"/><stop offset=".52" stop-color="#f7f5ee"/>
           <stop offset=".83" stop-color="#e0e3e7"/><stop offset="1" stop-color="#9eaab9"/>
         </linearGradient>
+        <linearGradient id="day-ink" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="140">
+          <stop stop-color="#314961"/><stop offset=".52" stop-color="#172941"/>
+          <stop offset=".83" stop-color="#112339"/><stop offset="1" stop-color="#47637a"/>
+        </linearGradient>
+        <clipPath id="terminator"><rect x="-2" y="-10" width="0" height="160"/></clipPath>
         <linearGradient id="horizon-ray" gradientUnits="userSpaceOnUse" x1="-245" x2="1145">
           <stop stop-color="#efebd9" stop-opacity="0"/><stop offset=".19" stop-color="#efebd9" stop-opacity=".86"/>
           <stop offset=".5" stop-color="#efebd9" stop-opacity=".27"/>
           <stop offset=".81" stop-color="#efebd9" stop-opacity=".86"/><stop offset="1" stop-color="#efebd9" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="solar-foil" gradientUnits="userSpaceOnUse" x1="-120" y1="0" x2="120" y2="32">
+          <stop stop-color="#ffde95" stop-opacity="0"/><stop offset=".47" stop-color="#ffe1a7" stop-opacity=".27"/>
+          <stop offset=".53" stop-color="#fff0c8" stop-opacity=".56"/><stop offset="1" stop-color="#ffce80" stop-opacity="0"/>
         </linearGradient>
         <radialGradient id="beacon">
           <stop stop-color="#fffef0"/><stop offset=".12" stop-color="#fff5d6" stop-opacity=".8"/>
@@ -48,6 +57,8 @@ const view='0 -10 900 160';
         <ellipse rx="82" ry="19" transform="rotate(-31)" stroke="#ccdef4" stroke-opacity=".42" stroke-width="1"/>
       </g>
       <use href="#signature-letters" fill="url(#moonlight)"/>
+      <use href="#signature-letters" fill="url(#day-ink)" clip-path="url(#terminator)"/>
+      <use id="sun-brush" href="#signature-letters" fill="url(#solar-foil)" opacity="0"/>
       <g transform="translate(442 62)">
         <path d="M-82 0A82 19 0 0 0 82 0" transform="rotate(-31)" stroke="#fff1cb" stroke-width="1.35"/>
         <circle r="22" fill="url(#beacon)" opacity=".65"/>

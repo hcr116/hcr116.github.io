@@ -28,11 +28,14 @@ const routes = [['简介','/brief/'],['作品','/works/'],['文章','/articles/'
 <body>
 <main id="signal">
   <canvas id="sea" aria-hidden="true"></canvas>
+  <canvas id="foreground" aria-hidden="true"></canvas>
+  <svg id="time-arc" viewBox="0 0 200 200" aria-hidden="true" hidden>
+    <path d="M0 100 A100 100 0 0 1 200 100" fill="none" stroke="transparent" vector-effect="non-scaling-stroke"/>
+  </svg>
   <div id="word">
     <TideSignature />
     <div id="sub">黄晨睿　 /　 动作游戏战斗策划</div>
   </div>
-  <canvas id="foreground" aria-hidden="true"></canvas>
   <div class="console" aria-hidden="true">
     <div class="log"><b>LOADING <i>_</i></b>
       <ol>{checks.map((text,i)=><li><small>{String(i+1).padStart(2,'0')}</small>{text}</li>)}</ol>
@@ -46,7 +49,19 @@ const routes = [['简介','/brief/'],['作品','/works/'],['文章','/articles/'
     <canvas aria-hidden="true"></canvas>
   </button>
   <nav aria-label="主菜单" hidden>{routes.map(([label,url],i)=><a href={url}><small>0{i+1}</small><span>{label}</span></a>)}</nav>
-  <footer hidden><span>© 2026　黄晨睿</span><a href={alias ? '/signal/' : '/'} aria-label="重播开场">↺　重播</a></footer>
+  <footer hidden><span>© 2026　黄晨睿</span>
+    <div id="time-panel" role="group" aria-label="场景时间与音效">
+      <button type="button" id="flow" aria-label="暂停时间" title="暂停时间">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path class="pause" d="M5 3v10M11 3v10"/><path class="play" d="M4 2l9 6-9 6Z"/></svg>
+      </button>
+      <span id="hour" role="slider" tabindex="0" aria-label="场景时间，拖动或使用方向键调节" aria-valuemin="0" aria-valuemax="239" aria-valuenow="40" aria-valuetext="04:00">04:00</span>
+      <button type="button" id="sound" aria-label="音效" aria-pressed="true" title="关闭音效">
+        <svg viewBox="0 0 18 16" aria-hidden="true"><path d="M2 6h3l4-4v12l-4-4H2Z"/><path class="audible" d="M12 5q3 3 0 6M14.5 2.5q5 5.5 0 11"/><path class="muted" d="M12 6l4 4m0-4-4 4"/></svg>
+      </button>
+      <small aria-hidden="true">拖动刻度环或时间</small>
+    </div>
+    <a href={alias ? '/signal/' : '/'} aria-label="重播开场">↺　重播</a>
+  </footer>
   <div class="glass" aria-hidden="true"></div><div class="curtain"></div>
 </main>
 <script>

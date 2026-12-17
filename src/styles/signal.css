@@ -66,6 +66,30 @@ nav a.confirmed:after{content:'';position:absolute;inset:0;background:linear-gra
 @keyframes materialize{from{opacity:0;translate:0 6px}to{opacity:1;translate:none}}
 footer{position:absolute;bottom:max(4%,env(safe-area-inset-bottom));inset-inline:4.5%;display:flex;justify-content:space-between;color:#999ba1;font:11px/2 Zpix,sans-serif;letter-spacing:.15em}
 footer a:hover{color:white}
+#time-arc{position:absolute;overflow:visible;pointer-events:none;transform:translate(-50%,-50%)}
+#time-arc path{pointer-events:stroke;stroke-width:42;touch-action:none;cursor:grab}
+#time-panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:4px;color:#d6d7d9;opacity:.78}
+#time-panel button{width:34px;height:38px;display:grid;place-items:center;padding:0}
+#time-panel svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.3;fill:none}
+#time-panel button:hover,#hour:hover{color:white}
+#time-panel:is(:hover,:focus-within),#signal.adjusting #time-panel{opacity:1}
+#hour{font:13px/38px ui-monospace,Consolas,monospace;letter-spacing:.13em;cursor:ew-resize;touch-action:none;padding:0 6px}
+#hour:focus-visible{outline:1px solid #eadfc3;outline-offset:1px}
+#flow .play,#flow.paused .pause,#sound .muted,#sound[aria-pressed=false] .audible{display:none}
+#flow.paused .play,#sound[aria-pressed=false] .muted{display:block}
+#time-panel small{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none;font-size:10px}
+#hour:is(:hover,:focus-visible)~small,#signal:has(#time-arc path:hover) #time-panel small{opacity:.85}
+#signal.adjusting #hour{color:#ffe2a8}
+#signal.adjusting #time-arc path{cursor:grabbing}
+#signal.sunlit #word h1{filter:drop-shadow(var(--cast,0px) .045em .05em #182c4433) drop-shadow(0 -1px 0 #fff5dd77);color:#17253b}
+#signal.warm-horizon #sub{color:#14243a;text-shadow:0 1px 4px #fff1d7a8}
+#word h1:not(.fractured) .slab{opacity:0}
+#signal.sunlit #word .slab{background:#16253a}
+#signal.sunlit nav a:not(.selected),#signal.sunlit #start{color:#fffcf0;text-shadow:0 1px 5px #07101d}
+#signal.sunlit #start canvas{filter:drop-shadow(0 2px 4px #0009)}
+#signal.sunlit footer{color:#c6d4df}
+@media(max-width:480px){#time-panel{gap:0}#hour{font-size:11px;letter-spacing:.04em;padding:0 2px}#time-panel button{width:31px}footer>span{max-width:28vw;letter-spacing:0}}
+@media(pointer:coarse){#time-arc path{stroke-width:50}}
 .glass{background:repeating-linear-gradient(#03040613 0 1px,transparent 1px 3px),radial-gradient(ellipse,transparent 48%,#01020655);mix-blend-mode:multiply}
 .glass:after{content:'';position:absolute;inset:-6%;background:url('/textures/crt-noise.png');opacity:.052;animation:grain .28s steps(1) infinite}
 #word h1{filter:drop-shadow(0 .038em .035em #020510b0) drop-shadow(0 .08em .14em #02040bc4)}

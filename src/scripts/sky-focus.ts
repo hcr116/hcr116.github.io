@@ -78,5 +78,5 @@ export function constellations(stars:Star[]) {
     }
     c.restore();
   }
-  return {arrange,paint};
+  return {arrange,paint,get lit(){return groups.some(group=>group.light>0)}};
 }
